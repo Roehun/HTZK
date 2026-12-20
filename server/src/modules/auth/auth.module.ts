@@ -39,6 +39,6 @@ import { WechatService } from './wechat/wechat.service';
   ],
   controllers: [AdminAuthController, EmployeeAuthController],
   providers: [TokenService, WechatService, AdminAuthService, EmployeeAuthService, AdminAuthGuard, EmployeeAuthGuard, RolesGuard],
-  exports: [TokenService, AdminAuthGuard, EmployeeAuthGuard, RolesGuard],
+  exports: [TypeOrmModule, TokenService, AdminAuthGuard, EmployeeAuthGuard, RolesGuard],
 })
 export class AuthModule {}

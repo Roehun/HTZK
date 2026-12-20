@@ -2,7 +2,7 @@
   "miniprogramRoot": "./dist",
   "projectname": "HTZK",
   "description": "HTZK 微信小程序，基于 Taro 4、React 和 TypeScript。",
-  "appid": "touristappid",
+  "appid": "wxbf5da86030f31ce1",
   "setting": {
     "urlCheck": true,
     "es6": false,
