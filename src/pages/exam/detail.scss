@@ -1,0 +1,23 @@
+.detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid #f0f2ee;
+}
+
+.detail-row:last-child {
+  border-bottom: none;
+}
+
+.detail-label {
+  color: #7c837d;
+  font-size: 26rpx;
+}
+
+.detail-value {
+  font-size: 27rpx;
+  font-weight: 500;
+  text-align: right;
+  max-width: 60%;
+}

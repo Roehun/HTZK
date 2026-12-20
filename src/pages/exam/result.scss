@@ -1,0 +1,61 @@
+.result-hero {
+  background: linear-gradient(135deg, #2f6b4f 0%, #46685a 100%);
+  border-radius: 28rpx;
+  padding: 44rpx 32rpx;
+  color: #ffffff;
+  text-align: center;
+}
+
+.result-exam {
+  display: block;
+  font-size: 28rpx;
+  opacity: 0.9;
+}
+
+.result-score {
+  display: block;
+  font-size: 76rpx;
+  font-weight: 700;
+  margin: 12rpx 0 4rpx;
+}
+
+.result-label {
+  display: block;
+  font-size: 24rpx;
+  opacity: 0.85;
+}
+
+.result-status {
+  display: block;
+  font-size: 26rpx;
+  margin-top: 16rpx;
+}
+
+.result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12rpx 0;
+}
+
+.result-key {
+  color: #7c837d;
+  font-size: 26rpx;
+}
+
+.result-value {
+  font-size: 27rpx;
+  font-weight: 500;
+}
+
+.result-option {
+  display: block;
+  font-size: 26rpx;
+  color: #4c534e;
+  padding: 6rpx 0;
+}
+
+.result-option-mine {
+  color: #2f6b4f;
+  font-weight: 600;
+}

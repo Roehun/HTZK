@@ -1,0 +1,28 @@
+.bind-hero {
+  background: linear-gradient(135deg, #2f6b4f 0%, #46685a 100%);
+  border-radius: 28rpx;
+  padding: 44rpx 32rpx;
+  color: #ffffff;
+  margin-bottom: 32rpx;
+}
+
+.bind-title {
+  display: block;
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.bind-subtitle {
+  display: block;
+  font-size: 25rpx;
+  opacity: 0.88;
+  margin-top: 12rpx;
+}
+
+.bind-tip {
+  display: block;
+  color: #7c837d;
+  font-size: 23rpx;
+  margin-top: 20rpx;
+  line-height: 1.6;
+}

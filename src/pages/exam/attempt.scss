@@ -1,0 +1,29 @@
+.attempt-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8rpx;
+}
+
+.attempt-title {
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.attempt-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+}
+
+.essay-input {
+  width: 100%;
+  min-height: 240rpx;
+  background: #ffffff;
+  border-radius: 18rpx;
+  padding: 20rpx 24rpx;
+  font-size: 28rpx;
+  border: 1rpx solid #e3e6e1;
+  box-sizing: border-box;
+}
