@@ -1,28 +1,38 @@
+@use '../../styles/tokens' as *;
+
 .bind-hero {
-  background: linear-gradient(135deg, #2f6b4f 0%, #46685a 100%);
-  border-radius: 28rpx;
-  padding: 44rpx 32rpx;
-  color: #ffffff;
-  margin-bottom: 32rpx;
+  @include accent-panel;
+  @include panel-rings;
+
+  border-radius: $r-lg;
+  padding: 46rpx 34rpx 40rpx;
+  margin-bottom: 30rpx;
+  box-shadow: 0 12rpx 30rpx rgba($accent, 0.14);
+  animation: riseIn 0.5s $ease both;
 }
 
 .bind-title {
   display: block;
-  font-size: 40rpx;
+  font-family: $font-sans;
+  font-size: 44rpx;
   font-weight: 700;
+  letter-spacing: 1.5rpx;
+  line-height: 1.4;
 }
 
 .bind-subtitle {
   display: block;
-  font-size: 25rpx;
-  opacity: 0.88;
   margin-top: 12rpx;
+  font-size: 24rpx;
+  font-weight: 500;
+  letter-spacing: 0.5rpx;
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .bind-tip {
   display: block;
-  color: #7c837d;
-  font-size: 23rpx;
   margin-top: 20rpx;
-  line-height: 1.6;
+  color: $ink-faint;
+  font-size: 22rpx;
+  line-height: 1.7;
 }

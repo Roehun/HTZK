@@ -3,31 +3,23 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BizException } from '../../common/errors/biz.exception';
 import { ErrorCode } from '../../common/errors/error-code';
-import { AuditService } from './audit.service';
-import { AuditOperatorType } from './entities/audit-log.entity';
-import { SmsScene } from './entities/sms-verification.entity';
 import { Department } from '../org/entities/department.entity';
 import { Employee } from '../org/entities/employee.entity';
-import { PhoneChangeLog } from '../org/entities/phone-change-log.entity';
 import { AttemptStatus, ExamAttempt } from '../exam/entities/exam-attempt.entity';
 import { DocumentReadLog, DocumentReadResult } from '../document/entities/document-read-log.entity';
 import { WrongQuestion, WrongQuestionStatus } from '../practice/entities/wrong-question.entity';
 import { FavoriteQuestion } from '../practice/entities/favorite-question.entity';
-import { SmsService } from './sms.service';
 
-/** 员工个人中心（AUTH-05 / AUTH-06）：只读资料、个人统计与手机号自助变更 */
+/** 员工个人中心（AUTH-05）：只读资料与个人统计 */
 @Injectable()
 export class EmployeeProfileService {
   constructor(
     @InjectRepository(Employee) private readonly employees: Repository<Employee>,
     @InjectRepository(Department) private readonly departments: Repository<Department>,
-    @InjectRepository(PhoneChangeLog) private readonly phoneLogs: Repository<PhoneChangeLog>,
     @InjectRepository(ExamAttempt) private readonly attempts: Repository<ExamAttempt>,
     @InjectRepository(DocumentReadLog) private readonly readLogs: Repository<DocumentReadLog>,
     @InjectRepository(WrongQuestion) private readonly wrongQuestions: Repository<WrongQuestion>,
     @InjectRepository(FavoriteQuestion) private readonly favorites: Repository<FavoriteQuestion>,
-    private readonly sms: SmsService,
-    private readonly audit: AuditService,
   ) {}
 
   async profile(employeeId: string) {
@@ -79,62 +71,6 @@ export class EmployeeProfileService {
       wrongQuestionCount: wrongCount,
       favoriteCount,
     };
-  }
-
-  /** 发送变更手机号验证码：目标号码不能与当前号码一致 */
-  async sendPhoneCode(employeeId: string, phone: string, ip: string | null) {
-    const employee = await this.requireEmployee(employeeId);
-    if (employee.phone === phone) {
-      throw new BizException(ErrorCode.PARAM_INVALID, '新手机号不能与当前手机号相同');
-    }
-    return this.sms.send(phone, SmsScene.PHONE_CHANGE, ip);
-  }
-
-  /** 手机号变更：验证通过后更新并记录原号码脱敏值、新号码、时间与来源 */
-  async changePhone(employeeId: string, phone: string, code: string, ip: string | null) {
-    const employee = await this.requireEmployee(employeeId);
-    if (employee.phone === phone) {
-      throw new BizException(ErrorCode.PARAM_INVALID, '新手机号不能与当前手机号相同');
-    }
-
-    try {
-      await this.sms.verify(phone, SmsScene.PHONE_CHANGE, code);
-    } catch (error) {
-      await this.phoneLogs.insert({
-        employeeId: employee.id,
-        oldPhoneMasked: maskPhone(employee.phone),
-        newPhone: phone,
-        verifyResult: 0,
-        source: 'MINIAPP',
-        ip,
-      });
-      throw error;
-    }
-
-    const oldPhone = employee.phone;
-    employee.phone = phone;
-    await this.employees.save(employee);
-    await this.phoneLogs.insert({
-      employeeId: employee.id,
-      oldPhoneMasked: maskPhone(oldPhone),
-      newPhone: phone,
-      verifyResult: 1,
-      source: 'MINIAPP',
-      ip,
-    });
-    await this.audit.record({
-      operatorId: employee.id,
-      operatorType: AuditOperatorType.EMPLOYEE,
-      module: 'ORG',
-      action: 'UPDATE',
-      targetType: 'EMPLOYEE',
-      targetId: employee.id,
-      before: { phone: maskPhone(oldPhone) },
-      after: { phone: maskPhone(phone), source: 'MINIAPP' },
-      requestId: null,
-    });
-
-    return { phone, phoneMasked: maskPhone(phone) };
   }
 
   private async requireEmployee(employeeId: string): Promise<Employee> {

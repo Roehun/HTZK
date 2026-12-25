@@ -32,21 +32,50 @@ export interface StoredFileInfo {
   checksum: string;
 }
 
+/** 公文导入仅允许 Word 与 PDF */
+export const IMPORT_ALLOWED_EXTENSIONS = ['.doc', '.docx', '.pdf'];
+
+/**
+ * 兼容 multipart 文件名按 latin1 解码导致的中文乱码：
+ * 仅当字符串不含非 latin1 字符、且按 utf8 还原后不出现替换符时采用还原结果。
+ */
+export function decodeUploadName(name: string | undefined): string {
+  const raw = name ?? '';
+  if (!raw) {
+    return '';
+  }
+  // eslint-disable-next-line no-control-regex
+  if (/[^\u0000-\u00ff]/.test(raw)) {
+    return raw;
+  }
+  const decoded = Buffer.from(raw, 'latin1').toString('utf8');
+  return decoded.includes('\ufffd') ? raw : decoded;
+}
+
 /** 公文文件落盘与读取：校验扩展名、大小并计算摘要，存储路径不对外暴露 */
 @Injectable()
 export class DocumentStoreService {
   constructor(private readonly systemConfig: SystemConfigService) {}
 
-  async validateAndDescribe(file: Express.Multer.File | undefined): Promise<StoredFileInfo> {
+  async validateAndDescribe(
+    file: Express.Multer.File | undefined,
+    allowedExtensions?: string[],
+  ): Promise<StoredFileInfo> {
     if (!file) {
       throw new BizException(ErrorCode.PARAM_INVALID, '请选择要上传的公文文件');
     }
-    const ext = extname(file.originalname).toLowerCase();
+    const originalName = decodeUploadName(file.originalname);
+    const ext = extname(originalName).toLowerCase();
+    if (allowedExtensions && !allowedExtensions.includes(ext)) {
+      throw new BizException(ErrorCode.PARAM_INVALID, '仅支持导入 Word 与 PDF 文件（.doc/.docx/.pdf）');
+    }
     const mimeType = MIME_BY_EXTENSION[ext];
     if (!mimeType) {
       throw new BizException(
         ErrorCode.PARAM_INVALID,
-        '仅支持 PDF、Word、Excel、PPT 与常见图片格式（jpg/png/gif/webp/bmp）',
+        allowedExtensions
+          ? '仅支持导入 Word 与 PDF 文件（.doc/.docx/.pdf）'
+          : '仅支持 PDF、Word、Excel、PPT 与常见图片格式（jpg/png/gif/webp/bmp）',
       );
     }
     const maxSizeMb = await this.systemConfig.getNumber('document_max_file_mb', 50);
@@ -56,7 +85,7 @@ export class DocumentStoreService {
     const checksum = await this.sha256(file.path);
     return {
       storageKey: `documents/${file.filename}`,
-      originalName: file.originalname.slice(0, 300),
+      originalName: originalName.slice(0, 300),
       mimeType,
       fileSize: String(file.size),
       checksum,

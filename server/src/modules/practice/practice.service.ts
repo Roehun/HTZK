@@ -5,6 +5,8 @@ import { BizException } from '../../common/errors/biz.exception';
 import { ErrorCode } from '../../common/errors/error-code';
 import { judgeObjective } from '../../common/utils/answer.util';
 import { round2, sumScores, toScore } from '../../common/utils/score.util';
+import { Paper } from '../exam/entities/paper.entity';
+import { PaperQuestion } from '../exam/entities/paper-question.entity';
 import { QuestionCategoryService } from '../question/question-category.service';
 import { QuestionBlankAnswer } from '../question/entities/question-blank-answer.entity';
 import { QuestionOption } from '../question/entities/question-option.entity';
@@ -48,6 +50,8 @@ export class PracticeService {
     @InjectRepository(QuestionOption) private readonly options: Repository<QuestionOption>,
     @InjectRepository(QuestionBlankAnswer) private readonly blanks: Repository<QuestionBlankAnswer>,
     @InjectRepository(QuestionCategory) private readonly categories: Repository<QuestionCategory>,
+    @InjectRepository(Paper) private readonly papers: Repository<Paper>,
+    @InjectRepository(PaperQuestion) private readonly paperQuestions: Repository<PaperQuestion>,
     private readonly categoryService: QuestionCategoryService,
     private readonly systemConfig: SystemConfigService,
   ) {}
@@ -77,8 +81,90 @@ export class PracticeService {
     };
   }
 
+  /** 题库列表：只展示已发布的试卷，题量按实际可练习题目统计（问答题不计入） */
+  async paperList() {
+    const papers = await this.papers.find({ where: { status: 2 }, order: { updatedAt: 'DESC', id: 'DESC' } });
+    if (papers.length === 0) {
+      return { items: [] };
+    }
+    const counts = await this.paperQuestions
+      .createQueryBuilder('pq')
+      .innerJoin(Question, 'question', 'question.id = pq.questionId')
+      .select('pq.paperId', 'paperId')
+      .addSelect('COUNT(*)', 'total')
+      .where('pq.paperId IN (:...ids)', { ids: papers.map((paper) => paper.id) })
+      .andWhere('question.status = 1')
+      .andWhere('question.type != :essay', { essay: QuestionType.ESSAY })
+      .groupBy('pq.paperId')
+      .getRawMany<{ paperId: string; total: string }>();
+    const countMap = new Map(counts.map((row) => [String(row.paperId), Number(row.total)]));
+
+    return {
+      items: papers.map((paper) => ({
+        id: paper.id,
+        name: paper.name,
+        description: paper.description,
+        questionCount: countMap.get(paper.id) ?? 0,
+        totalScore: paper.totalScore,
+        updatedAt: paper.updatedAt,
+      })),
+    };
+  }
+
+  /** 按题库（试卷）创建练习：题目取自试卷题目关联，顺序练习支持按题库断点续练 */
+  private async createPaperSession(dto: CreatePracticeSessionDto, employeeId: string) {
+    const paper = await this.papers.findOne({ where: { id: dto.paperId } });
+    if (!paper || paper.status !== 2) {
+      throw new BizException(ErrorCode.NOT_FOUND, '题库不存在或未发布', HttpStatus.NOT_FOUND);
+    }
+
+    const links = await this.paperQuestions.find({
+      where: { paperId: paper.id },
+      order: { sortNo: 'ASC', id: 'ASC' },
+    });
+    const questionRows = links.length > 0
+      ? await this.questions.find({ where: { id: In(links.map((link) => link.questionId)), status: 1 } })
+      : [];
+    const eligible = new Set(
+      questionRows.filter((question) => question.type !== QuestionType.ESSAY).map((question) => question.id),
+    );
+    const orderedIds = links.map((link) => link.questionId).filter((id) => eligible.has(id));
+    if (orderedIds.length === 0) {
+      throw new BizException(ErrorCode.NOT_FOUND, '该题库暂无可练习的题目', HttpStatus.NOT_FOUND);
+    }
+
+    if (dto.mode === PracticeMode.RANDOM) {
+      const count = dto.count ?? 10;
+      const shuffled = [...orderedIds].sort(() => Math.random() - 0.5).slice(0, count);
+      return this.createAndLoad(employeeId, {
+        mode: dto.mode,
+        categoryId: null,
+        paperId: paper.id,
+        difficulty: null,
+        questionIds: shuffled,
+      });
+    }
+
+    const progress = await this.findProgress(employeeId, '0', paper.id);
+    const startIndex = progress ? Math.min(progress.lastPosition, orderedIds.length) : 0;
+    const remaining = orderedIds.slice(startIndex);
+    const questionIds = remaining.length > 0 ? remaining : orderedIds;
+
+    return this.createAndLoad(employeeId, {
+      mode: dto.mode,
+      categoryId: null,
+      paperId: paper.id,
+      difficulty: null,
+      questionIds,
+      startPosition: remaining.length > 0 ? startIndex : 0,
+    });
+  }
+
   /** 创建练习：顺序练习按排序号出题并从中断位置继续，随机练习重新抽题 */
   async createSession(dto: CreatePracticeSessionDto, employeeId: string) {
+    if (dto.paperId) {
+      return this.createPaperSession(dto, employeeId);
+    }
     const categoryIds = dto.categoryId
       ? dto.includeChildren === false
         ? [dto.categoryId]
@@ -290,13 +376,24 @@ export class PracticeService {
     };
   }
 
-  /** 顺序练习进度：用于「继续练习」入口 */
+  /** 顺序练习进度：用于「继续练习」入口，按分类与按题库分别返回 */
   async progressList(employeeId: string) {
-    const rows = await this.progressRows.find({ where: { employeeId }, order: { lastPracticedAt: 'DESC' } });
+    const rows = (await this.progressRows.find({ where: { employeeId }, order: { lastPracticedAt: 'DESC' } }))
+      .filter((row) => row.lastPosition > 0);
     const categoryNames = await this.loadCategoryNames(rows.map((row) => row.categoryId).filter((id) => id !== '0'));
+    const paperIds = rows.filter((row) => row.paperId && row.paperId !== '0').map((row) => row.paperId);
+    const papers = paperIds.length > 0
+      ? await this.papers.find({ where: { id: In(paperIds) }, select: ['id', 'name'] })
+      : [];
+    const paperNames = new Map(papers.map((paper) => [paper.id, paper.name]));
     return rows.map((row) => ({
       categoryId: row.categoryId,
-      categoryName: row.categoryId === '0' ? '全部题目' : categoryNames.get(row.categoryId) ?? null,
+      paperId: row.paperId === '0' ? null : row.paperId,
+      categoryName: row.paperId !== '0'
+        ? paperNames.get(row.paperId) ?? '题库练习'
+        : row.categoryId === '0'
+          ? '全部题目'
+          : categoryNames.get(row.categoryId) ?? null,
       lastQuestionId: row.lastQuestionId,
       lastPosition: row.lastPosition,
       completedCount: row.completedCount,
@@ -429,6 +526,7 @@ export class PracticeService {
     input: {
       mode: number;
       categoryId: string | null;
+      paperId?: string | null;
       difficulty: number | null;
       questionIds: string[];
       startPosition?: number;
@@ -441,6 +539,7 @@ export class PracticeService {
         employeeId,
         mode: input.mode,
         categoryId: input.categoryId,
+        paperId: input.paperId ?? null,
         difficulty: input.difficulty,
         questionIds,
         questionCount: questionIds.length,
@@ -464,6 +563,7 @@ export class PracticeService {
       mode: session.mode,
       modeText: session.mode === PracticeMode.SEQUENTIAL ? '顺序练习' : '随机练习',
       categoryId: session.categoryId,
+      paperId: session.paperId,
       status: session.status,
       statusText: session.status === PracticeStatus.SUBMITTED ? '已提交' : session.status === PracticeStatus.ABANDONED ? '已放弃' : '进行中',
       questionCount: session.questionCount,
@@ -557,14 +657,16 @@ export class PracticeService {
   }
 
   private async advanceProgress(employeeId: string, session: PracticeSession, questionId: string): Promise<void> {
-    const categoryId = session.categoryId ?? '0';
+    const categoryId = session.paperId ? '0' : session.categoryId ?? '0';
+    const paperId = session.paperId ?? '0';
     const position = session.questionIds.indexOf(questionId) + 1;
-    let progress = await this.findProgress(employeeId, categoryId);
+    let progress = await this.findProgress(employeeId, categoryId, paperId);
     if (!progress) {
       progress = await this.progressRows.save(
         this.progressRows.create({
           employeeId,
           categoryId,
+          paperId,
           lastQuestionId: questionId,
           lastPosition: position,
           completedCount: 1,
@@ -581,8 +683,8 @@ export class PracticeService {
   }
 
   private async completeProgress(employeeId: string, session: PracticeSession): Promise<void> {
-    const categoryId = session.categoryId ?? '0';
-    const progress = await this.findProgress(employeeId, categoryId);
+    const categoryId = session.paperId ? '0' : session.categoryId ?? '0';
+    const progress = await this.findProgress(employeeId, categoryId, session.paperId ?? '0');
     if (!progress) {
       return;
     }
@@ -592,8 +694,8 @@ export class PracticeService {
     await this.progressRows.save(progress);
   }
 
-  private findProgress(employeeId: string, categoryId: string): Promise<PracticeProgress | null> {
-    return this.progressRows.findOne({ where: { employeeId, categoryId } });
+  private findProgress(employeeId: string, categoryId: string, paperId = '0'): Promise<PracticeProgress | null> {
+    return this.progressRows.findOne({ where: { employeeId, categoryId, paperId } });
   }
 
   private async findOwnedSession(sessionId: string, employeeId: string): Promise<PracticeSession> {

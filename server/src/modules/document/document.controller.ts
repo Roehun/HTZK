@@ -12,10 +12,11 @@ import {
   Query,
   Req,
   UploadedFile,
+  UploadedFiles,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 import { Request } from 'express';
@@ -31,6 +32,7 @@ import { DocumentService } from './document.service';
 import {
   CreateDocumentCategoryDto,
   CreateDocumentDto,
+  ImportDocumentsDto,
   PublishDocumentDto,
   QueryDocumentDto,
   QueryReadLogDto,
@@ -98,9 +100,32 @@ export class DocumentController {
     return this.documents.list(query);
   }
 
+  /** 可见范围选择器必须声明在 :id 之前，否则会被参数路由拦截 */
+  @Get('grant-options')
+  grantOptions(@Query('keyword') keyword?: string) {
+    return this.documents.grantOptions(keyword);
+  }
+
   @Get(':id')
   detail(@Param('id') id: string) {
     return this.documents.detail(id);
+  }
+
+  /** 批量导入 Word/PDF 公文：每个文件生成一篇公文并可选立即发布 */
+  @Post('import')
+  @UseInterceptors(
+    FilesInterceptor('files', 30, {
+      storage: documentStorage,
+      limits: { fileSize: 200 * 1024 * 1024, files: 30 },
+    }),
+  )
+  importDocuments(
+    @UploadedFiles() files: Express.Multer.File[],
+    @Body() dto: ImportDocumentsDto,
+    @CurrentActor() actor: RequestActor,
+    @Req() req: Request,
+  ) {
+    return this.documents.importFiles(files, dto, actor.id, req.requestId ?? null);
   }
 
   @Post()

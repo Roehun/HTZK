@@ -6,6 +6,23 @@ import type { AttemptResult } from '../../services/types'
 import { answerText, formatDateTime, formatDuration, questionTypeText } from '../../utils/format'
 import './result.scss'
 
+const JUDGE_OPTIONS = [
+  { optionKey: 'true', content: '正确' },
+  { optionKey: 'false', content: '错误' }
+]
+
+/** 判断题答案兼容 true/false、1/0、对/错、正确/错误 几种写法 */
+function normalizeJudgeKey (value: unknown): string {
+  const text = String(value ?? '').trim().toLowerCase()
+  if (['true', '1', '对', '正确'].includes(text)) {
+    return 'true'
+  }
+  if (['false', '0', '错', '错误'].includes(text)) {
+    return 'false'
+  }
+  return text
+}
+
 export default function ExamResult () {
   const router = useRouter()
   const attemptId = router.params.id || ''
@@ -56,7 +73,9 @@ export default function ExamResult () {
         <Text className='result-exam'>{result.examName}</Text>
         <Text className='result-score'>{published ? result.totalScore : result.objectiveScore}</Text>
         <Text className='result-label'>
-          {published ? `总分 / 及格 ${result.passScore}` : '客观题得分'}
+          {published
+            ? `总分 / 及格 ${result.passScore}`
+            : result.needGrading ? '客观题得分' : '客观题得分（总分待发布）'}
         </Text>
         <Text className='result-status'>
           {result.statusText}
@@ -92,9 +111,17 @@ export default function ExamResult () {
         </View>
       )}
 
-      {!result.analysisVisible && !result.needGrading && (
+      {!result.needGrading && (!published || !result.analysisVisible) && (
         <View className='card'>
-          <Text className='card-text'>解析尚未开放，开放时间以考试通知为准。</Text>
+          {!published && (
+            <>
+              <Text className='card-title'>成绩待发布</Text>
+              <Text className='card-text'>客观题已自动判分（{result.objectiveScore} 分），总分与是否及格将在管理员发布成绩后显示。</Text>
+            </>
+          )}
+          {!result.analysisVisible && (
+            <Text className='card-text'>解析尚未开放，开放时间以考试通知为准。</Text>
+          )}
         </View>
       )}
 
@@ -109,24 +136,35 @@ export default function ExamResult () {
               <Text className='card-meta'>{index + 1} / {result.questions.length} · {question.maxScore} 分</Text>
             </View>
             <Text className='card-text'>{question.stem}</Text>
-            {question.type !== 5 && question.type !== 4 && (
-              <View style={{ marginTop: '12rpx' }}>
-                {question.options.map((option) => {
-                  const mine = Array.isArray(question.myAnswer)
-                    ? (question.myAnswer as string[]).includes(option.optionKey)
-                    : question.myAnswer === option.optionKey
-                  return (
-                    <Text
-                      key={option.optionKey}
-                      className={`result-option ${mine ? 'result-option-mine' : ''}`}
-                    >
-                      {option.optionKey}. {option.content}
-                      {option.isCorrect === 1 ? ' ✓' : ''}
-                    </Text>
-                  )
-                })}
-              </View>
-            )}
+            {question.type !== 5 && question.type !== 4 && (() => {
+              const isJudge = question.type === 3
+              const options = isJudge
+                ? JUDGE_OPTIONS.map((option) => ({ ...option, isCorrect: null as number | null }))
+                : question.options
+              return (
+                <View style={{ marginTop: '12rpx' }}>
+                  {options.map((option) => {
+                    const mine = isJudge
+                      ? normalizeJudgeKey(question.myAnswer) === option.optionKey
+                      : Array.isArray(question.myAnswer)
+                        ? (question.myAnswer as string[]).includes(option.optionKey)
+                        : question.myAnswer === option.optionKey
+                    const correct = isJudge
+                      ? question.standardAnswer !== null && normalizeJudgeKey(question.standardAnswer) === option.optionKey
+                      : option.isCorrect === 1
+                    return (
+                      <Text
+                        key={option.optionKey}
+                        className={`result-option ${mine ? 'result-option-mine' : ''}`}
+                      >
+                        {isJudge ? option.content : `${option.optionKey}. ${option.content}`}
+                        {correct ? ' ✓' : ''}
+                      </Text>
+                    )
+                  })}
+                </View>
+              )
+            })()}
             <View className='divider' />
             <Text className='card-meta'>我的答案：{answerText(question.myAnswer, question.type)}</Text>
             {question.standardAnswer !== null && (

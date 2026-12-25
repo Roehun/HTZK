@@ -2,8 +2,10 @@ export default defineAppConfig({
   pages: [
     'pages/index/index',
     'pages/learning/index',
+    'pages/learning/bank',
     'pages/docs/index',
     'pages/profile/index',
+    'pages/login/index',
     'pages/bind/index',
     'pages/practice/index',
     'pages/book/index',
@@ -12,17 +14,18 @@ export default defineAppConfig({
     'pages/exam/attempt',
     'pages/exam/result',
     'pages/docs/detail',
-    'pages/profile/phone'
+    'pages/docs/favorites'
   ],
   window: {
     backgroundTextStyle: 'light',
-    navigationBarBackgroundColor: '#f5f6f1',
+    navigationBarBackgroundColor: '#f4f6f9',
     navigationBarTitleText: 'HTZK',
     navigationBarTextStyle: 'black'
   },
   tabBar: {
-    color: '#8a8f8a',
-    selectedColor: '#2f6b4f',
+    custom: true,
+    color: '#6b7686',
+    selectedColor: '#2f6bd8',
     backgroundColor: '#ffffff',
     borderStyle: 'white',
     list: [

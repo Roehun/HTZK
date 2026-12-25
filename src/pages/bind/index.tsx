@@ -2,15 +2,14 @@ import { useState } from 'react'
 import { Input, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { api } from '../../services/api'
-import { ensureSession } from '../../services/auth'
 import { clearBindTicket, getBindTicket, setToken } from '../../services/request'
-import './index.scss'
+import { signIn } from '../../services/auth'
 import './index.scss'
 
 export default function Bind () {
   const [ticket] = useState(getBindTicket())
   const [employeeNo, setEmployeeNo] = useState('')
-  const [phone, setPhone] = useState('')
+  const [name, setName] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   const submit = async () => {
@@ -22,13 +21,13 @@ export default function Bind () {
       Taro.showToast({ title: '请输入工号', icon: 'none' })
       return
     }
-    if (!/^1[3-9]\d{9}$/.test(phone)) {
-      Taro.showToast({ title: '请输入正确的手机号', icon: 'none' })
+    if (!name.trim()) {
+      Taro.showToast({ title: '请输入姓名', icon: 'none' })
       return
     }
     setSubmitting(true)
     try {
-      const result = await api.bindEmployee({ ticket, employeeNo: employeeNo.trim(), phone })
+      const result = await api.bindEmployee({ ticket, employeeNo: employeeNo.trim(), name: name.trim() })
       setToken(result.token)
       clearBindTicket()
       Taro.showToast({ title: '绑定成功', icon: 'success' })
@@ -41,7 +40,7 @@ export default function Bind () {
   }
 
   const relaunch = async () => {
-    const ready = await ensureSession()
+    const ready = await signIn()
     if (ready) {
       void Taro.reLaunch({ url: '/pages/index/index' })
     }
@@ -51,7 +50,7 @@ export default function Bind () {
     <View className='page'>
       <View className='bind-hero'>
         <Text className='bind-title'>绑定员工身份</Text>
-        <Text className='bind-subtitle'>首次使用需用工号与手机号完成绑定，绑定后可直接微信登录</Text>
+        <Text className='bind-subtitle'>首次使用需用工号与姓名完成绑定，绑定后可直接微信登录</Text>
       </View>
 
       {!ticket ? (
@@ -72,21 +71,20 @@ export default function Bind () {
             />
           </View>
           <View className='field'>
-            <Text className='field-label'>手机号</Text>
+            <Text className='field-label'>姓名</Text>
             <Input
               className='input'
-              type='number'
-              maxlength={11}
-              value={phone}
-              onInput={(event) => setPhone(event.detail.value)}
-              placeholder='请输入员工档案中的手机号'
+              maxlength={64}
+              value={name}
+              onInput={(event) => setName(event.detail.value)}
+              placeholder='请输入员工档案中的姓名'
             />
           </View>
 
           <View className={`btn ${submitting ? 'btn-disabled' : ''}`} onClick={submitting ? undefined : submit}>
             {submitting ? '绑定中…' : '确认绑定'}
           </View>
-          <Text className='bind-tip'>工号与手机号需与员工档案一致，多次失败请联系管理员核对信息</Text>
+          <Text className='bind-tip'>工号与姓名需与员工档案一致，多次失败请联系管理员核对信息</Text>
         </View>
       )}
     </View>

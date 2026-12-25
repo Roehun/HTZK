@@ -1,3 +1,5 @@
+import { unlink } from 'node:fs/promises';
+import { basename, extname } from 'node:path';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -8,11 +10,17 @@ import { Department } from '../org/entities/department.entity';
 import { Employee } from '../org/entities/employee.entity';
 import { SystemConfigService } from '../system/system-config.service';
 import { DocumentAccessService } from './document-access.service';
-import { DocumentStoreService, StoredFileInfo } from './document-store.service';
+import {
+  decodeUploadName,
+  DocumentStoreService,
+  IMPORT_ALLOWED_EXTENSIONS,
+  StoredFileInfo,
+} from './document-store.service';
 import { DocumentCategoryService } from './document-category.service';
 import {
   CreateDocumentDto,
   DocumentGrantDto,
+  ImportDocumentsDto,
   QueryDocumentDto,
   QueryReadLogDto,
   SetDocumentGrantsDto,
@@ -30,6 +38,16 @@ export interface DocumentGrantView {
   targetId: string;
   targetName: string | null;
   includeChildren: number;
+}
+
+export interface DocumentImportItem {
+  fileName: string;
+  success: boolean;
+  documentId?: string;
+  title?: string;
+  status?: number;
+  statusText?: string;
+  message?: string;
 }
 
 /** 公文管理（DOC-01 ~ DOC-12）：元数据、文件、授权、发布与阅读统计 */
@@ -301,6 +319,167 @@ export class DocumentService {
     return { fileId: saved.id, version: saved.version, originalName: saved.originalName, mimeType: saved.mimeType };
   }
 
+  /**
+   * 批量导入 Word/PDF：每个文件生成一篇公文（标题取文件名去扩展名），
+   * 可选立即发布与指定可见部门；单个文件失败不影响其他文件，失败时清理临时文件。
+   */
+  async importFiles(
+    files: Express.Multer.File[] | undefined,
+    dto: ImportDocumentsDto,
+    operatorId: string,
+    requestId: string | null,
+  ) {
+    const uploaded = files ?? [];
+    if (uploaded.length === 0) {
+      throw new BizException(ErrorCode.PARAM_INVALID, '请选择要导入的公文文件');
+    }
+
+    const publish = dto.publish ?? 1;
+    let categoryId: string;
+    let scopeType: number;
+    let targetId = '0';
+    let includeChildren = 1;
+    let allowDownload: number;
+
+    try {
+      const category = await this.categoryService.findOrFail(dto.categoryId);
+      if (category.status !== 1) {
+        throw new BizException(ErrorCode.CONFLICT, '分类已停用，不能导入公文', HttpStatus.CONFLICT);
+      }
+      categoryId = category.id;
+      scopeType = dto.scopeType ?? DocumentScopeType.ALL;
+      if (scopeType === DocumentScopeType.DEPARTMENT) {
+        if (!dto.targetId) {
+          throw new BizException(ErrorCode.PARAM_INVALID, '选择指定部门时必须指定部门');
+        }
+        const department = await this.departments.findOne({ where: { id: dto.targetId } });
+        if (!department) {
+          throw new BizException(ErrorCode.PARAM_INVALID, '可见范围的部门不存在');
+        }
+        targetId = String(department.id);
+        includeChildren = dto.includeChildren ?? 1;
+      } else if (scopeType === DocumentScopeType.ALL) {
+        targetId = '0';
+        includeChildren = 1;
+      } else {
+        throw new BizException(ErrorCode.PARAM_INVALID, '导入可见范围不合法');
+      }
+      allowDownload = dto.allowDownload ?? (await this.systemConfig.getNumber('document_allow_download_default', 0));
+    } catch (err) {
+      await this.cleanupUploadedFiles(uploaded);
+      throw err;
+    }
+
+    const now = new Date();
+    const items: DocumentImportItem[] = [];
+    const imported: Array<{ documentId: string; title: string; fileName: string }> = [];
+
+    for (const file of uploaded) {
+      const fileName = decodeUploadName(file.originalname) || file.originalname || '未命名文件';
+      try {
+        const info = await this.store.validateAndDescribe(file, IMPORT_ALLOWED_EXTENSIONS);
+        const plainName = info.originalName.split(/[\\/]/).pop() || info.originalName;
+        const baseName = basename(plainName, extname(plainName)).trim();
+        const title = (baseName || plainName || '未命名公文').slice(0, 300);
+        const status = publish === 1 ? DocumentStatus.PUBLISHED : DocumentStatus.DRAFT;
+
+        const documentId = await this.files.manager.transaction(async (manager) => {
+          const docRepo = manager.getRepository(Document);
+          const saved = await docRepo.save(
+            docRepo.create({
+              categoryId,
+              title,
+              docNo: null,
+              issuer: null,
+              publishDate: null,
+              keywords: null,
+              summary: null,
+              currentFileId: null,
+              status,
+              publishAt: publish === 1 ? now : null,
+              expireAt: null,
+              allowDownload,
+              isTop: 0,
+              readCount: 0,
+              createdBy: operatorId,
+              publishedBy: publish === 1 ? operatorId : null,
+            }),
+          );
+          const fileRepo = manager.getRepository(DocumentFile);
+          const fileRow = await fileRepo.save(
+            fileRepo.create({
+              documentId: saved.id,
+              version: 1,
+              storageKey: info.storageKey,
+              originalName: info.originalName,
+              mimeType: info.mimeType,
+              fileSize: info.fileSize,
+              checksum: info.checksum,
+              pageCount: null,
+              isCurrent: 1,
+              uploadedBy: operatorId,
+            }),
+          );
+          await docRepo.update(saved.id, { currentFileId: fileRow.id });
+          await manager.getRepository(DocumentGrant).insert({
+            documentId: saved.id,
+            scopeType,
+            targetId,
+            includeChildren,
+          });
+          return saved.id;
+        });
+
+        items.push({
+          fileName,
+          success: true,
+          documentId,
+          title,
+          status,
+          statusText: this.statusText(status),
+        });
+        imported.push({ documentId, title, fileName });
+      } catch (err) {
+        await this.cleanupUploadedFiles([file]);
+        items.push({
+          fileName,
+          success: false,
+          message: err instanceof Error ? err.message : '导入失败，请稍后重试',
+        });
+      }
+    }
+
+    const successCount = imported.length;
+    const failedCount = uploaded.length - successCount;
+    if (successCount > 0) {
+      await this.audit.record({
+        operatorId,
+        module: 'DOCUMENT',
+        action: 'IMPORT',
+        targetType: 'DOCUMENT',
+        targetId: successCount === 1 ? imported[0].documentId : null,
+        after: {
+          categoryId,
+          publish,
+          allowDownload,
+          scopeType,
+          targetId,
+          includeChildren,
+          total: uploaded.length,
+          successCount,
+          failedCount,
+          documents: imported,
+          failures: items
+            .filter((item) => !item.success)
+            .map((item) => ({ fileName: item.fileName, message: item.message })),
+        },
+        requestId,
+      });
+    }
+
+    return { total: uploaded.length, successCount, failedCount, items };
+  }
+
   async setGrants(id: string, dto: SetDocumentGrantsDto, operatorId: string, requestId: string | null) {
     const document = await this.findOrFail(id);
     const before = (await this.grants.find({ where: { documentId: id } })).map((row) => `${row.scopeType}-${row.targetId}`);
@@ -450,6 +629,33 @@ export class DocumentService {
     };
   }
 
+  /** 可见范围选择器：部门列表与在职员工检索，供 DOC_ADMIN 配置 grants 使用 */
+  async grantOptions(keyword?: string) {
+    const departments = await this.departments.find({ order: { sortNo: 'ASC', id: 'ASC' } });
+    const qb = this.employees.createQueryBuilder('employee').where('employee.status = :status', { status: 1 });
+    const kw = keyword?.trim();
+    if (kw) {
+      qb.andWhere('(employee.name LIKE :kw OR employee.employeeNo LIKE :kw OR employee.phone LIKE :kw)', {
+        kw: `%${kw}%`,
+      });
+    }
+    const employees = await qb.orderBy('employee.id', 'ASC').take(50).getMany();
+    return {
+      departments: departments.map((dept) => ({
+        id: dept.id,
+        parentId: dept.parentId ?? null,
+        name: dept.name,
+        status: dept.status,
+      })),
+      employees: employees.map((emp) => ({
+        id: emp.id,
+        employeeNo: emp.employeeNo,
+        name: emp.name,
+        departmentId: emp.departmentId ?? null,
+      })),
+    };
+  }
+
   async findOrFail(id: string): Promise<Document> {
     const document = await this.documents.findOne({ where: { id } });
     if (!document) {
@@ -545,6 +751,21 @@ export class DocumentService {
     }
     const rows = await this.categories.find({ where: { id: In(unique) }, select: ['id', 'name'] });
     return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
+  private async cleanupUploadedFiles(files: Express.Multer.File[]): Promise<void> {
+    await Promise.all(
+      files.map(async (file) => {
+        if (!file?.path) {
+          return;
+        }
+        try {
+          await unlink(file.path);
+        } catch {
+          // 临时文件清理失败不影响导入结果
+        }
+      }),
+    );
   }
 
   private assertTimeWindow(publishAt: string | null, expireAt: string | null): void {

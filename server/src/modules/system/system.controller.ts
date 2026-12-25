@@ -27,7 +27,6 @@ import {
   UpdateAdminStatusDto,
   UpdateAdminUserDto,
 } from './dto/admin-user.dto';
-import { ChangePhoneDto, SendPhoneCodeDto } from './dto/employee-profile.dto';
 import { QueryExportTaskDto, QueryImportTaskDto, QueryLogDto, UpdateSystemConfigsDto } from './dto/query.dto';
 import { EmployeeProfileService } from './employee-profile.service';
 import { SystemConfigService } from './system-config.service';
@@ -169,7 +168,7 @@ export class DashboardController {
   }
 }
 
-/** 员工个人中心：资料只读、个人统计与手机号自助变更 */
+/** 员工个人中心：资料只读与个人统计 */
 @Controller('employee/me')
 @UseGuards(EmployeeAuthGuard)
 export class EmployeeProfileController {
@@ -183,17 +182,5 @@ export class EmployeeProfileController {
   @Get('stats')
   stats(@CurrentActor() actor: RequestActor) {
     return this.profile.stats(actor.id);
-  }
-
-  @Post('phone/send-code')
-  @HttpCode(HttpStatus.OK)
-  sendCode(@Body() dto: SendPhoneCodeDto, @CurrentActor() actor: RequestActor, @Req() req: Request) {
-    return this.profile.sendPhoneCode(actor.id, dto.phone, req.ip ?? null);
-  }
-
-  @Post('phone')
-  @HttpCode(HttpStatus.OK)
-  changePhone(@Body() dto: ChangePhoneDto, @CurrentActor() actor: RequestActor, @Req() req: Request) {
-    return this.profile.changePhone(actor.id, dto.phone, dto.code, req.ip ?? null);
   }
 }

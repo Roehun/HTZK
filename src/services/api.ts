@@ -12,6 +12,7 @@ import type {
   PageResult,
   PracticeAnswerResult,
   PracticeCategory,
+  PracticePaperItem,
   PracticeProgressItem,
   PracticeSession,
   PreviewTicket,
@@ -30,7 +31,7 @@ export const api = {
       data: { code },
       skipAuth: true
     }),
-  bindEmployee: (data: { ticket: string, employeeNo: string, phone: string }) =>
+  bindEmployee: (data: { ticket: string, employeeNo: string, name: string }) =>
     request<{ token: string, expiresIn: number, profile: EmployeeProfile }>({
       url: '/employee/auth/bind',
       method: 'POST',
@@ -42,10 +43,6 @@ export const api = {
   // ===== 个人中心 =====
   myProfile: () => request<EmployeeProfile>({ url: '/employee/me' }),
   myStats: () => request<ProfileStats>({ url: '/employee/me/stats' }),
-  sendPhoneCode: (phone: string) =>
-    request<{ sent: boolean, expiresIn: number }>({ url: '/employee/me/phone/send-code', method: 'POST', data: { phone } }),
-  changePhone: (phone: string, code: string) =>
-    request<{ phone: string, phoneMasked: string }>({ url: '/employee/me/phone', method: 'POST', data: { phone, code } }),
 
   // ===== 考试 =====
   myExams: (page = 1, pageSize = 20) =>
@@ -80,8 +77,9 @@ export const api = {
   // ===== 练习 =====
   practiceCategories: () =>
     request<{ totalQuestions: number, items: PracticeCategory[] }>({ url: '/employee/practice/categories' }),
+  practicePapers: () => request<{ items: PracticePaperItem[] }>({ url: '/employee/practice/papers' }),
   practiceProgress: () => request<PracticeProgressItem[]>({ url: '/employee/practice/progress' }),
-  createPractice: (data: { mode: number, categoryId?: string, difficulty?: number, count?: number, includeChildren?: boolean }) =>
+  createPractice: (data: { mode: number, categoryId?: string, paperId?: string, difficulty?: number, count?: number, includeChildren?: boolean }) =>
     request<PracticeSession>({ url: '/employee/practice/sessions', method: 'POST', data }),
   practiceSession: (sessionId: string) => request<PracticeSession>({ url: `/employee/practice/sessions/${sessionId}` }),
   answerPractice: (sessionId: string, questionId: string, answer: unknown) =>
@@ -119,7 +117,7 @@ export const api = {
 
   // ===== 公文 =====
   docCategories: () => request<DocCategory[]>({ url: '/employee/documents/categories' }),
-  documents: (params: { page?: number, pageSize?: number, keyword?: string, categoryId?: string, readStatus?: number }) => {
+  documents: (params: { page?: number, pageSize?: number, keyword?: string, categoryId?: string, readStatus?: number, startDate?: string, endDate?: string, favorited?: number }) => {
     const parts = [
       `page=${params.page ?? 1}`,
       `pageSize=${params.pageSize ?? 20}`
@@ -127,8 +125,21 @@ export const api = {
     if (params.keyword) parts.push(`keyword=${encodeURIComponent(params.keyword)}`)
     if (params.categoryId) parts.push(`categoryId=${params.categoryId}`)
     if (params.readStatus !== undefined) parts.push(`readStatus=${params.readStatus}`)
+    if (params.startDate) parts.push(`startDate=${encodeURIComponent(params.startDate)}`)
+    if (params.endDate) parts.push(`endDate=${encodeURIComponent(params.endDate)}`)
+    if (params.favorited !== undefined) parts.push(`favorited=${params.favorited}`)
     return request<PageResult<DocItem>>({ url: `/employee/documents?${parts.join('&')}` })
   },
+  addDocFavorite: (documentId: string) =>
+    request<{ documentId: string, favorited: boolean }>({
+      url: `/employee/documents/${documentId}/favorite`,
+      method: 'POST'
+    }),
+  removeDocFavorite: (documentId: string) =>
+    request<{ documentId: string, favorited: boolean }>({
+      url: `/employee/documents/${documentId}/favorite`,
+      method: 'DELETE'
+    }),
   documentDetail: (documentId: string) => request<DocDetail>({ url: `/employee/documents/${documentId}` }),
   previewTicket: (documentId: string, forDownload = false) =>
     request<PreviewTicket>({

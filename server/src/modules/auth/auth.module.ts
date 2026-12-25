@@ -32,9 +32,13 @@ import { WechatService } from './wechat/wechat.service';
     ]),
     JwtModule.registerAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        secret: config.get<string>('JWT_SECRET') ?? 'htzk-dev-secret',
-      }),
+      useFactory: (config: ConfigService) => {
+        const secret = config.get<string>('JWT_SECRET');
+        if (!secret) {
+          throw new Error('JWT_SECRET 未配置');
+        }
+        return { secret };
+      },
     }),
   ],
   controllers: [AdminAuthController, EmployeeAuthController],

@@ -29,6 +29,9 @@ export class PracticeSession {
   @Column({ name: 'category_id', type: 'bigint', unsigned: true, nullable: true, comment: '练习范围分类，为空表示全部' })
   categoryId: string | null;
 
+  @Column({ name: 'paper_id', type: 'bigint', unsigned: true, nullable: true, comment: '练习范围题库（试卷）ID，为空表示按分类或全部题目' })
+  paperId: string | null;
+
   @Column({ type: 'tinyint', unsigned: true, nullable: true, comment: '难度筛选，为空表示不限' })
   difficulty: number | null;
 

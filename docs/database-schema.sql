@@ -1,7 +1,7 @@
 -- =====================================================================
 -- HTZK 员工考试题库与公文查看平台 — 后端数据库表结构
 -- 数据库：MySQL 8.0 / InnoDB / utf8mb4_0900_ai_ci
--- 对应文档：PRD V1.2
+-- 对应文档：PRD V1.4
 -- 生成日期：2026-12-20
 -- =====================================================================
 --
@@ -17,8 +17,8 @@
 -- 7. 标准答案只存在于服务端表内，任何面向员工的查询不得 join 出答案字段。
 -- 8. 三个"唯一但允许历史"的场景（微信绑定、员工微信、阅卷任务）使用
 --    STORED 生成列 + 唯一索引实现"仅有效记录唯一"。
--- 9. employee.phone 允许重复，不参与唯一校验；员工绑定与身份定位一律以
---    employee_no（企业内唯一）为准，手机号仅作为校验条件与联系方式。
+-- 9. employee.phone 允许重复，不参与唯一校验；员工微信绑定一律以
+--    employee_no + name（工号 + 姓名，已确认口径）校验身份，手机号仅作为联系方式。
 -- =====================================================================
 
 -- CREATE DATABASE IF NOT EXISTS htzk DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
@@ -50,7 +50,7 @@ CREATE TABLE employee (
   id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
   employee_no   VARCHAR(64)     NOT NULL                COMMENT '工号，企业内唯一',
   name          VARCHAR(64)     NOT NULL                COMMENT '姓名',
-  phone         VARCHAR(20)     NOT NULL                COMMENT '手机号，用于绑定与短信验证；允许重复（如返聘、共用号码）',
+  phone         VARCHAR(20)     NOT NULL                COMMENT '手机号，仅作联系方式（绑定使用工号+姓名，不使用手机号）；允许重复（如返聘、共用号码）',
   department_id BIGINT UNSIGNED NOT NULL                COMMENT '所属部门ID',
   position      VARCHAR(100)    NULL                    COMMENT '岗位',
   status        TINYINT UNSIGNED NOT NULL DEFAULT 1      COMMENT '状态：1在职 0停用（停用后禁止登录与业务请求）',
@@ -426,6 +426,7 @@ CREATE TABLE practice_session (
   employee_id    BIGINT UNSIGNED NOT NULL                COMMENT '员工ID',
   mode           TINYINT UNSIGNED NOT NULL                COMMENT '练习模式：1顺序练习 2随机练习',
   category_id    BIGINT UNSIGNED NULL                    COMMENT '练习范围分类，为空表示全部',
+  paper_id       BIGINT UNSIGNED NULL                    COMMENT '练习范围题库（试卷）ID，为空表示按分类或全部题目',
   difficulty     TINYINT UNSIGNED NULL                    COMMENT '难度筛选，为空表示不限',
   question_ids   JSON            NOT NULL                COMMENT '本次练习题目ID有序数组',
   question_count INT             NOT NULL DEFAULT 0       COMMENT '题目数量',
@@ -460,6 +461,7 @@ CREATE TABLE practice_progress (
   id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
   employee_id      BIGINT UNSIGNED NOT NULL                COMMENT '员工ID',
   category_id      BIGINT UNSIGNED NOT NULL DEFAULT 0       COMMENT '分类ID，0表示全部题目',
+  paper_id         BIGINT UNSIGNED NOT NULL DEFAULT 0       COMMENT '题库（试卷）ID，0表示按分类练习',
   last_question_id BIGINT UNSIGNED NULL                    COMMENT '上次练到的题目ID',
   last_position    INT             NOT NULL DEFAULT 0       COMMENT '已练到第几题（从1开始，0表示未开始）',
   completed_count  INT             NOT NULL DEFAULT 0       COMMENT '累计已完成题目数',
@@ -467,7 +469,7 @@ CREATE TABLE practice_progress (
   created_at       DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at       DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
-  UNIQUE KEY uk_employee_category (employee_id, category_id)
+  UNIQUE KEY uk_employee_category (employee_id, category_id, paper_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='顺序练习断点进度（LEARN-03）';
 
 DROP TABLE IF EXISTS wrong_question;
@@ -505,6 +507,17 @@ CREATE TABLE favorite_question (
 -- =====================================================================
 -- 五、公文
 -- =====================================================================
+
+DROP TABLE IF EXISTS favorite_document;
+CREATE TABLE favorite_document (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+  employee_id BIGINT UNSIGNED NOT NULL                COMMENT '员工ID',
+  document_id BIGINT UNSIGNED NOT NULL                COMMENT '公文ID',
+  created_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_employee_document (employee_id, document_id),
+  KEY idx_employee_time (employee_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='公文收藏';
 
 DROP TABLE IF EXISTS document_category;
 CREATE TABLE document_category (

@@ -11,7 +11,6 @@ import { Department } from '../org/entities/department.entity';
 import { AdminUserRole } from '../org/entities/admin-user-role.entity';
 import { AdminUser } from '../org/entities/admin-user.entity';
 import { Employee } from '../org/entities/employee.entity';
-import { PhoneChangeLog } from '../org/entities/phone-change-log.entity';
 import { Role } from '../org/entities/role.entity';
 import { FavoriteQuestion } from '../practice/entities/favorite-question.entity';
 import { WrongQuestion } from '../practice/entities/wrong-question.entity';
@@ -23,9 +22,7 @@ import { AdminLoginLog } from './entities/admin-login-log.entity';
 import { AuditLog } from './entities/audit-log.entity';
 import { ExportTask } from './entities/export-task.entity';
 import { ImportTask } from './entities/import-task.entity';
-import { SmsVerification } from './entities/sms-verification.entity';
 import { SystemConfig } from './entities/system-config.entity';
-import { SmsService } from './sms.service';
 import { SystemConfigService } from './system-config.service';
 import { SystemQueryService } from './system-query.service';
 import {
@@ -46,13 +43,11 @@ import {
       ImportTask,
       ExportTask,
       SystemConfig,
-      SmsVerification,
       AdminUser,
       AdminUserRole,
       Role,
       Employee,
       Department,
-      PhoneChangeLog,
       Question,
       Paper,
       Exam,
@@ -74,7 +69,7 @@ import {
     DashboardController,
     EmployeeProfileController,
   ],
-  providers: [AuditService, SystemConfigService, SmsService, AdminUserService, SystemQueryService, EmployeeProfileService],
-  exports: [AuditService, SystemConfigService, SmsService, EmployeeProfileService],
+  providers: [AuditService, SystemConfigService, AdminUserService, SystemQueryService, EmployeeProfileService],
+  exports: [AuditService, SystemConfigService, EmployeeProfileService],
 })
 export class SystemModule {}

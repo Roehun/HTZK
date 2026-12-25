@@ -190,6 +190,43 @@ export class PublishDocumentDto {
   expireAt?: string;
 }
 
+export class ImportDocumentsDto {
+  @IsString()
+  @Matches(NUMERIC_ID, { message: '分类ID不合法' })
+  categoryId: string;
+
+  /** 导入后是否立即发布：1是 0否（存为草稿） */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @IsIn([0, 1], { message: '是否立即发布只能为 0 或 1' })
+  publish?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @IsIn([0, 1], { message: '是否允许下载只能为 0 或 1' })
+  allowDownload?: number;
+
+  /** 可见范围：1全体员工 2指定部门 */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @IsIn([1, 2], { message: '导入可见范围只能为 1全体员工 2指定部门' })
+  scopeType?: number;
+
+  @IsOptional()
+  @IsString()
+  @Matches(NUMERIC_ID, { message: '授权对象ID不合法' })
+  targetId?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @IsIn([0, 1], { message: '是否含下级部门只能为 0 或 1' })
+  includeChildren?: number;
+}
+
 export class QueryDocumentDto {
   @Type(() => Number)
   @IsInt()
@@ -248,6 +285,23 @@ export class QueryEmployeeDocumentDto {
   @IsInt()
   @IsIn([0, 1], { message: '阅读状态只能为 0 或 1' })
   readStatus?: number;
+
+  /** 发布时间起（含），ISO 时间字符串 */
+  @IsOptional()
+  @IsDateString({}, { message: '开始时间格式不正确' })
+  startDate?: string;
+
+  /** 发布时间止（含），ISO 时间字符串 */
+  @IsOptional()
+  @IsDateString({}, { message: '结束时间格式不正确' })
+  endDate?: string;
+
+  /** 收藏筛选：1仅看已收藏 */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @IsIn([0, 1], { message: '收藏筛选只能为 0 或 1' })
+  favorited?: number;
 }
 
 export class DocumentReadLogDto {

@@ -100,7 +100,7 @@ export class EmployeeService {
       this.employees.create({
         employeeNo,
         name: dto.name.trim(),
-        phone: dto.phone.trim(),
+        phone: dto.phone?.trim() ?? '',
         departmentId: dto.departmentId,
         position: dto.position?.trim() || null,
         remark: dto.remark?.trim() || null,

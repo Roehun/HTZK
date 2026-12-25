@@ -1,29 +1,50 @@
+@use '../../styles/tokens' as *;
+
 .attempt-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8rpx;
+  margin-bottom: 14rpx;
 }
 
 .attempt-title {
+  flex: 1;
+  font-family: $font-sans;
   font-size: 32rpx;
   font-weight: 700;
+  letter-spacing: 1rpx;
+  line-height: 1.4;
 }
 
 .attempt-progress {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 20rpx;
+  margin-bottom: 22rpx;
+  padding-bottom: 18rpx;
+  border-bottom: 1rpx solid $line-soft;
+}
+
+.attempt-body {
+  min-height: 60vh;
+}
+
+.attempt-swipe-tip {
+  display: block;
+  margin-top: 14rpx;
+  text-align: right;
+  font-size: 22rpx;
+  color: $ink-faint;
 }
 
 .essay-input {
   width: 100%;
-  min-height: 240rpx;
-  background: #ffffff;
-  border-radius: 18rpx;
-  padding: 20rpx 24rpx;
+  min-height: 260rpx;
+  background: $paper;
+  border-radius: $r-sm;
+  padding: 22rpx 24rpx;
   font-size: 28rpx;
-  border: 1rpx solid #e3e6e1;
+  line-height: 1.7;
+  border: 1rpx solid $line;
   box-sizing: border-box;
 }

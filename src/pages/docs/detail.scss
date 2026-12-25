@@ -1,20 +1,30 @@
+@use '../../styles/tokens' as *;
+
 .doc-title {
   display: block;
+  font-family: $font-sans;
   font-size: 38rpx;
   font-weight: 700;
   line-height: 1.5;
+  letter-spacing: 1rpx;
 }
 
 .doc-meta {
   display: block;
-  color: #7c837d;
+  margin-top: 10rpx;
+  color: $ink-mute;
   font-size: 24rpx;
-  margin-top: 8rpx;
+  font-weight: 500;
+  letter-spacing: 0.3rpx;
 }
 
 .doc-keywords {
   display: block;
-  color: #7c837d;
+  margin-top: 26rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid $line-soft;
+  color: $ink-mute;
   font-size: 24rpx;
-  margin-top: 24rpx;
+  font-weight: 500;
+  line-height: 1.7;
 }

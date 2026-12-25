@@ -1,10 +1,19 @@
+@use '../../styles/tokens' as *;
+
 .book-actions {
   display: flex;
-  margin-top: 18rpx;
+  margin-top: 20rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx solid $line-soft;
 }
 
 .book-action {
-  margin-right: 36rpx;
-  font-size: 26rpx;
-  color: #2f6b4f;
+  margin-right: 44rpx;
+  font-size: 25rpx;
+  letter-spacing: 0.5rpx;
+  color: $accent;
+}
+
+.book-action:active {
+  opacity: 0.6;
 }

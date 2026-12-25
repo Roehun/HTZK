@@ -155,6 +155,16 @@ export interface PracticeCategory {
   questionCount: number
 }
 
+/** 题库（后端发布的试卷），练习按题库进行 */
+export interface PracticePaperItem {
+  id: string
+  name: string
+  description: string | null
+  questionCount: number
+  totalScore: string
+  updatedAt: string
+}
+
 export interface PracticeQuestion {
   questionId: string
   type: number
@@ -221,6 +231,7 @@ export interface FavoriteItem {
 
 export interface PracticeProgressItem {
   categoryId: string
+  paperId: string | null
   categoryName: string | null
   lastQuestionId: string | null
   lastPosition: number
@@ -247,6 +258,7 @@ export interface DocItem {
   allowDownload: number
   publishAt: string | null
   read: boolean
+  favorited: boolean
 }
 
 export interface DocDetail {
@@ -262,6 +274,7 @@ export interface DocDetail {
   publishAt: string | null
   expireAt: string | null
   allowDownload: number
+  favorited: boolean
   file: { fileName: string, mimeType: string, fileSize: string } | null
   canPreview: boolean
 }

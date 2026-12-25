@@ -1,3 +1,67 @@
+@use '../../styles/tokens' as *;
+
+.exam-search {
+  display: flex;
+  align-items: center;
+  margin-top: 24rpx;
+}
+
+.exam-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 84rpx;
+  font-size: 28rpx;
+}
+
+.exam-search-clear {
+  flex-shrink: 0;
+  padding: 0 6rpx 0 20rpx;
+  font-size: 26rpx;
+  color: $accent;
+}
+
+.exam-filters {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 20rpx 0 0;
+}
+
+.exam-filter {
+  margin: 0 14rpx 14rpx 0;
+  padding: 8rpx 24rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid $line;
+  background: $paper;
+  color: $ink-mute;
+  font-size: 24rpx;
+  font-weight: 500;
+}
+
+.exam-filter-active {
+  border-color: $accent;
+  background: $accent-soft;
+  color: $accent;
+  font-weight: 600;
+}
+
+.exam-load-more {
+  margin-top: 6rpx;
+  height: 80rpx;
+  font-size: 26rpx;
+}
+
 .exam-actions {
-  margin-top: 20rpx;
+  display: flex;
+  margin-top: 22rpx;
+}
+
+.exam-actions .btn {
+  flex: 1;
+  height: 76rpx;
+  font-size: 26rpx;
+  margin-right: 14rpx;
+}
+
+.exam-actions .btn:last-child {
+  margin-right: 0;
 }

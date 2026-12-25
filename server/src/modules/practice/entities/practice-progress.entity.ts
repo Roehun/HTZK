@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 
 @Entity('practice_progress', { comment: '顺序练习断点进度' })
-@Index('uk_employee_category', ['employeeId', 'categoryId'], { unique: true })
+@Index('uk_employee_category', ['employeeId', 'categoryId', 'paperId'], { unique: true })
 export class PracticeProgress {
   @PrimaryGeneratedColumn({ type: 'bigint', unsigned: true, comment: '主键' })
   id: string;
@@ -11,6 +11,9 @@ export class PracticeProgress {
 
   @Column({ name: 'category_id', type: 'bigint', unsigned: true, default: 0, comment: '分类ID，0表示全部题目' })
   categoryId: string;
+
+  @Column({ name: 'paper_id', type: 'bigint', unsigned: true, default: 0, comment: '题库（试卷）ID，0表示按分类练习' })
+  paperId: string;
 
   @Column({ name: 'last_question_id', type: 'bigint', unsigned: true, nullable: true, comment: '上次练到的题目ID' })
   lastQuestionId: string | null;

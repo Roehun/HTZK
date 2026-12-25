@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Input, Text, Textarea, View } from '@tarojs/components'
+import type { ITouchEvent } from '@tarojs/components'
 import Taro, { useDidHide, useRouter } from '@tarojs/taro'
 import { api } from '../../services/api'
 import type { AttemptDetail, AttemptQuestion } from '../../services/types'
@@ -29,6 +30,7 @@ export default function ExamAttempt () {
   const submittedRef = useRef(false)
   const offsetRef = useRef(0)
   const deadlineRef = useRef(0)
+  const touchStart = useRef<{ x: number; y: number } | null>(null)
 
   const flush = useCallback(async (id: string) => {
     const pending = dirtyRef.current
@@ -75,7 +77,7 @@ export default function ExamAttempt () {
       const result = await api.submitAttempt(attempt.attemptId)
       Taro.showModal({
         title: auto ? '时间到，已自动交卷' : '交卷成功',
-        content: result.needGrading === false ? `客观题得分 ${result.objectiveScore}` : '本场含问答题，阅卷完成后可查看总分',
+        content: result.needGrading ? '本场含问答题，阅卷完成后可查看总分' : `客观题得分 ${result.objectiveScore}`,
         showCancel: false,
         success: () => {
           void Taro.redirectTo({ url: `/pages/exam/result?id=${attempt.attemptId}` })
@@ -190,6 +192,53 @@ export default function ExamAttempt () {
 
   const answeredCount = attempt ? attempt.questions.filter(isAnswered).length : 0
 
+  const goTo = useCallback((target: number) => {
+    if (!attempt) {
+      return
+    }
+    if (target < 0) {
+      Taro.showToast({ title: '已经是第一题', icon: 'none' })
+      return
+    }
+    if (target >= attempt.questions.length) {
+      Taro.showToast({ title: '已经是最后一题，可点击交卷', icon: 'none' })
+      return
+    }
+    setIndex(target)
+    setShowSheet(false)
+    void Taro.pageScrollTo({ scrollTop: 0, duration: 0 })
+  }, [attempt])
+
+  const handleTouchStart = (event: ITouchEvent) => {
+    const touch = event.touches[0]
+    if (!touch) {
+      return
+    }
+    touchStart.current = { x: touch.clientX, y: touch.clientY }
+  }
+
+  const handleTouchEnd = (event: ITouchEvent) => {
+    const start = touchStart.current
+    touchStart.current = null
+    if (!start || !question) {
+      return
+    }
+    const touch = event.changedTouches[0]
+    if (!touch) {
+      return
+    }
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) {
+      return
+    }
+    if (dx < 0) {
+      goTo(index + 1)
+    } else {
+      goTo(index - 1)
+    }
+  }
+
   if (loading) {
     return <View className='page'><View className='state'><Text>正在加载试卷…</Text></View></View>
   }
@@ -221,57 +270,68 @@ export default function ExamAttempt () {
         <Text className='card-meta'>{savedTip || '答案自动保存'}</Text>
       </View>
 
-      <View className='card'>
-        <View className='card-row'>
-          <Text className='tag'>{questionTypeText(question.type)}</Text>
-          <Text className='card-meta'>{index + 1} / {attempt.questionCount} · {question.score} 分</Text>
+      <View
+        className='attempt-body'
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
+        <View className='card'>
+          <View className='card-row'>
+            <Text className='tag'>{questionTypeText(question.type)}</Text>
+            <Text className='card-meta'>{index + 1} / {attempt.questionCount} · {question.score} 分</Text>
+          </View>
+          <Text className='question-stem'>{question.stem}</Text>
+          <Text className='attempt-swipe-tip'>左右滑动切换题目</Text>
         </View>
-        <Text className='question-stem'>{question.stem}</Text>
-      </View>
 
-      <View className='section'>
-        {(question.type === 1 || question.type === 2 || question.type === 3) &&
-          options.map((option) => {
-            const selected = question.type === 2
-              ? multipleSelected.includes(option.optionKey)
-              : answers[question.questionId] === option.optionKey
-            return (
-              <View
-                key={option.optionKey}
-                className={`option ${selected ? 'option-active' : ''}`}
-                onClick={() => chooseOption(option.optionKey)}
-              >
-                <Text className='option-key'>{question.type === 3 ? (option.optionKey === 'true' ? '对' : '错') : option.optionKey}</Text>
-                <Text className='option-text'>{option.content}</Text>
+        <View className='section'>
+          {(question.type === 1 || question.type === 2 || question.type === 3) &&
+            options.map((option) => {
+              const selected = question.type === 2
+                ? multipleSelected.includes(option.optionKey)
+                : answers[question.questionId] === option.optionKey
+              return (
+                <View
+                  key={option.optionKey}
+                  className={`option ${selected ? 'option-active' : ''}`}
+                  onClick={() => chooseOption(option.optionKey)}
+                >
+                  <Text className='option-key'>{question.type === 3 ? (option.optionKey === 'true' ? '对' : '错') : option.optionKey}</Text>
+                  <Text className='option-text'>{option.content}</Text>
+                </View>
+              )
+            })}
+
+          {question.type === 4 &&
+            Array.from({ length: question.blankCount }).map((_, blankIndex) => (
+              <View className='field' key={`blank-${blankIndex}`}>
+                <Text className='field-label'>第 {blankIndex + 1} 空</Text>
+                <Input
+                  className='input'
+                  value={blankValue[blankIndex] ?? ''}
+                  onInput={(event) => updateBlank(blankIndex, event.detail.value)}
+                  onTouchStart={(event) => event.stopPropagation()}
+                  onTouchEnd={(event) => event.stopPropagation()}
+                  placeholder='请输入答案'
+                />
               </View>
-            )
-          })}
+            ))}
 
-        {question.type === 4 &&
-          Array.from({ length: question.blankCount }).map((_, blankIndex) => (
-            <View className='field' key={`blank-${blankIndex}`}>
-              <Text className='field-label'>第 {blankIndex + 1} 空</Text>
-              <Input
-                className='input'
-                value={blankValue[blankIndex] ?? ''}
-                onInput={(event) => updateBlank(blankIndex, event.detail.value)}
-                placeholder='请输入答案'
+          {question.type === 5 && (
+            <View className='field'>
+              <Text className='field-label'>作答内容</Text>
+              <Textarea
+                className='essay-input'
+                value={typeof answers[question.questionId] === 'string' ? String(answers[question.questionId]) : ''}
+                onInput={(event) => updateEssay(event.detail.value)}
+                onTouchStart={(event) => event.stopPropagation()}
+                onTouchEnd={(event) => event.stopPropagation()}
+                placeholder='请在此输入答案'
+                maxlength={5000}
               />
             </View>
-          ))}
-
-        {question.type === 5 && (
-          <View className='field'>
-            <Text className='field-label'>作答内容</Text>
-            <Textarea
-              className='essay-input'
-              value={typeof answers[question.questionId] === 'string' ? String(answers[question.questionId]) : ''}
-              onInput={(event) => updateEssay(event.detail.value)}
-              placeholder='请在此输入答案'
-              maxlength={5000}
-            />
-          </View>
-        )}
+          )}
+        </View>
       </View>
 
       {showSheet && (
@@ -282,10 +342,7 @@ export default function ExamAttempt () {
               <View
                 key={item.questionId}
                 className={`sheet-item ${isAnswered(item) ? 'sheet-answered' : ''} ${itemIndex === index ? 'sheet-current' : ''}`}
-                onClick={() => {
-                  setIndex(itemIndex)
-                  setShowSheet(false)
-                }}
+                onClick={() => goTo(itemIndex)}
               >
                 {itemIndex + 1}
               </View>
@@ -300,42 +357,25 @@ export default function ExamAttempt () {
           {showSheet ? '收起' : '答题卡'}
         </View>
         <View
-          className='btn btn-ghost footer-btn'
+          className={`btn footer-btn ${submitting ? 'btn-disabled' : ''}`}
           style={{ marginLeft: '16rpx' }}
-          onClick={() => setIndex((value) => Math.max(value - 1, 0))}
-        >
-          上一题
-        </View>
-        {index + 1 < attempt.questions.length ? (
-          <View
-            className='btn footer-btn'
-            style={{ marginLeft: '16rpx' }}
-            onClick={() => setIndex((value) => Math.min(value + 1, attempt.questions.length - 1))}
-          >
-            下一题
-          </View>
-        ) : (
-          <View
-            className={`btn footer-btn ${submitting ? 'btn-disabled' : ''}`}
-            style={{ marginLeft: '16rpx' }}
-            onClick={() => {
-              if (submitting) {
-                return
-              }
-              Taro.showModal({
-                title: '确认交卷',
-                content: `已答 ${answeredCount} / ${attempt.questionCount} 题，交卷后不可修改`,
-                success: (result) => {
-                  if (result.confirm) {
-                    void submit(false)
-                  }
+          onClick={() => {
+            if (submitting) {
+              return
+            }
+            Taro.showModal({
+              title: '确认交卷',
+              content: `已答 ${answeredCount} / ${attempt.questionCount} 题，交卷后不可修改`,
+              success: (result) => {
+                if (result.confirm) {
+                  void submit(false)
                 }
-              })
-            }}
-          >
-            {submitting ? '交卷中…' : '交卷'}
-          </View>
-        )}
+              }
+            })
+          }}
+        >
+          {submitting ? '交卷中…' : '交卷'}
+        </View>
       </View>
     </View>
   )

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { createReadStream } from 'node:fs';
 import { Request, Response } from 'express';
 import { RequestActor } from '../../common/types/request.types';
@@ -26,6 +26,17 @@ export class EmployeeDocumentController {
   @Get(':id')
   detail(@Param('id') id: string, @CurrentActor() actor: RequestActor) {
     return this.documents.detail(id, actor.id);
+  }
+
+  @Post(':id/favorite')
+  @HttpCode(HttpStatus.OK)
+  addFavorite(@Param('id') id: string, @CurrentActor() actor: RequestActor) {
+    return this.documents.addFavorite(id, actor.id);
+  }
+
+  @Delete(':id/favorite')
+  removeFavorite(@Param('id') id: string, @CurrentActor() actor: RequestActor) {
+    return this.documents.removeFavorite(id, actor.id);
   }
 
   @Post(':id/preview-ticket')

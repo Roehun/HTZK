@@ -211,6 +211,16 @@ export class SystemQueryService {
   async dashboard() {
     const now = new Date();
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const dayMs = 24 * 60 * 60 * 1000;
+    const shanghaiOffsetMs = 8 * 60 * 60 * 1000;
+    const shiftedNow = new Date(now.getTime() + shanghaiOffsetMs);
+    const todayStartUtc = Date.UTC(shiftedNow.getUTCFullYear(), shiftedNow.getUTCMonth(), shiftedNow.getUTCDate());
+    const trendStart = new Date(todayStartUtc - 6 * dayMs - shanghaiOffsetMs);
+    const trendDays: string[] = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      trendDays.push(new Date(todayStartUtc - i * dayMs).toISOString().slice(0, 10));
+    }
+
     const [
       activeEmployees,
       departmentCount,
@@ -222,6 +232,11 @@ export class SystemQueryService {
       todaySubmissions,
       todayReads,
       unreviewedAttempts,
+      submissionTrendRows,
+      readTrendRows,
+      questionTypeRows,
+      departmentRows,
+      attemptStatusRows,
     ] = await Promise.all([
       this.employees.count({ where: { status: 1 } }),
       this.departments.count(),
@@ -237,7 +252,52 @@ export class SystemQueryService {
       this.attempts.count({
         where: { status: In([AttemptStatus.PENDING_GRADING, AttemptStatus.GRADING]) },
       }),
+      this.attempts
+        .createQueryBuilder('a')
+        .select("DATE_FORMAT(DATE_ADD(a.submittedAt, INTERVAL 8 HOUR), '%Y-%m-%d')", 'day')
+        .addSelect('COUNT(*)', 'total')
+        .where('a.submittedAt >= :trendStart', { trendStart })
+        .andWhere('a.submittedAt <= :now', { now })
+        .andWhere('a.status <> :voidStatus', { voidStatus: AttemptStatus.VOID })
+        .groupBy('day')
+        .getRawMany<{ day: string; total: string }>(),
+      this.readLogs
+        .createQueryBuilder('r')
+        .select("DATE_FORMAT(DATE_ADD(r.openedAt, INTERVAL 8 HOUR), '%Y-%m-%d')", 'day')
+        .addSelect('COUNT(*)', 'total')
+        .where('r.openedAt >= :trendStart', { trendStart })
+        .andWhere('r.openedAt <= :now', { now })
+        .groupBy('day')
+        .getRawMany<{ day: string; total: string }>(),
+      this.questions
+        .createQueryBuilder('q')
+        .select('q.type', 'type')
+        .addSelect('COUNT(*)', 'total')
+        .where('q.status = 1')
+        .groupBy('q.type')
+        .getRawMany<{ type: number; total: string }>(),
+      this.employees
+        .createQueryBuilder('e')
+        .innerJoin(Department, 'd', 'd.id = e.department_id')
+        .select('d.name', 'name')
+        .addSelect('COUNT(*)', 'total')
+        .where('e.status = 1')
+        .groupBy('d.id')
+        .addGroupBy('d.name')
+        .orderBy('total', 'DESC')
+        .limit(8)
+        .getRawMany<{ name: string; total: string }>(),
+      this.attempts
+        .createQueryBuilder('a')
+        .select('a.status', 'status')
+        .addSelect('COUNT(*)', 'total')
+        .where('a.status <> :voidStatus', { voidStatus: AttemptStatus.VOID })
+        .groupBy('a.status')
+        .getRawMany<{ status: number; total: string }>(),
     ]);
+
+    const submissionMap = new Map(submissionTrendRows.map((row) => [row.day, Number(row.total)]));
+    const readMap = new Map(readTrendRows.map((row) => [row.day, Number(row.total)]));
 
     return {
       employeeCount: activeEmployees,
@@ -251,6 +311,25 @@ export class SystemQueryService {
       todaySubmissionCount: todaySubmissions,
       todayDocumentReadCount: todayReads,
       serverTime: now,
+      charts: {
+        trend: {
+          labels: trendDays.map((day) => day.slice(5)),
+          submissions: trendDays.map((day) => submissionMap.get(day) ?? 0),
+          documentReads: trendDays.map((day) => readMap.get(day) ?? 0),
+        },
+        questionTypes: questionTypeRows.map((row) => ({
+          type: Number(row.type),
+          count: Number(row.total),
+        })),
+        departments: departmentRows.map((row) => ({
+          name: row.name,
+          count: Number(row.total),
+        })),
+        attemptStatuses: attemptStatusRows.map((row) => ({
+          status: Number(row.status),
+          count: Number(row.total),
+        })),
+      },
     };
   }
 

@@ -7,6 +7,8 @@ import { round2, toScore } from '../../common/utils/score.util';
 import { RequestActor } from '../../common/types/request.types';
 import { AuditService } from '../system/audit.service';
 import { AdminUser } from '../org/entities/admin-user.entity';
+import { AdminUserRole } from '../org/entities/admin-user-role.entity';
+import { Role } from '../org/entities/role.entity';
 import { QuestionType } from '../question/entities/question.entity';
 import { QueryGradingTaskDto } from './dto/grading.dto';
 import { GradeTaskDto } from './dto/grading.dto';
@@ -90,6 +92,38 @@ export class GradingService {
       page: query.page,
       pageSize: query.pageSize,
     };
+  }
+
+  /** 可分配阅卷员列表：启用中的考试管理员、系统管理员与阅卷员 */
+  async graders() {
+    const admins = await this.admins.find({ where: { status: 1 }, order: { id: 'ASC' } });
+    if (admins.length === 0) {
+      return [];
+    }
+    const adminIds = admins.map((admin) => admin.id);
+    const [links, roles] = await Promise.all([
+      this.admins.manager.getRepository(AdminUserRole).find({ where: { adminUserId: In(adminIds) } }),
+      this.admins.manager.getRepository(Role).find(),
+    ]);
+    const codeById = new Map(roles.map((role) => [role.id, role.code]));
+    const codesByAdmin = new Map<string, string[]>();
+    for (const link of links) {
+      const code = codeById.get(link.roleId);
+      if (!code) {
+        continue;
+      }
+      const list = codesByAdmin.get(link.adminUserId) ?? [];
+      list.push(code);
+      codesByAdmin.set(link.adminUserId, list);
+    }
+    return admins
+      .map((admin) => ({
+        id: admin.id,
+        account: admin.account,
+        name: admin.name,
+        roles: codesByAdmin.get(admin.id) ?? [],
+      }))
+      .filter((admin) => admin.roles.some((code) => GRADER_ROLES.includes(code) || code === 'GRADER'));
   }
 
   /** 批量分配：只有待分配或待阅卷的任务可以改派 */

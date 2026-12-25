@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { Text, View } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { api } from '../../services/api'
+import { checkSession, goLogin } from '../../services/auth'
 import type { FavoriteItem, WrongQuestionItem } from '../../services/types'
 import { formatDateTime, questionTypeText } from '../../utils/format'
 import './index.scss'
@@ -10,12 +11,22 @@ export default function Book () {
   const [tab, setTab] = useState<'wrong' | 'favorite'>('wrong')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [guest, setGuest] = useState(false)
   const [wrongList, setWrongList] = useState<WrongQuestionItem[]>([])
   const [favoriteList, setFavoriteList] = useState<FavoriteItem[]>([])
 
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
+    const ready = await checkSession()
+    if (!ready) {
+      setGuest(true)
+      setWrongList([])
+      setFavoriteList([])
+      setLoading(false)
+      return
+    }
+    setGuest(false)
     try {
       const [wrong, favorite] = await Promise.all([api.wrongQuestions(1, 50), api.favorites(1, 50)])
       setWrongList(wrong.items)
@@ -51,6 +62,22 @@ export default function Book () {
     }
   }
 
+  if (guest) {
+    return (
+      <View className='page'>
+        <Text className='page-title'>学习簿</Text>
+        <Text className='page-subtitle'>错题与收藏相互独立，同一题可同时出现在两个分类</Text>
+        <View className='section'>
+          <View className='card'>
+            <Text className='card-title'>登录后查看学习簿</Text>
+            <Text className='card-meta'>登录后可查看练习中收录的错题和你收藏的题目</Text>
+            <View className='btn' style={{ marginTop: '24rpx' }} onClick={goLogin}>登录 / 绑定员工</View>
+          </View>
+        </View>
+      </View>
+    )
+  }
+
   return (
     <View className='page'>
       <Text className='page-title'>学习簿</Text>
@@ -66,7 +93,12 @@ export default function Book () {
           </View>
         </View>
 
-        {loading && <View className='state'><Text>正在加载…</Text></View>}
+        {loading && (
+          <View className='state'>
+            <Text className='state-title'>正在加载</Text>
+            <Text>请稍候…</Text>
+          </View>
+        )}
 
         {!loading && error && (
           <View className='state'>

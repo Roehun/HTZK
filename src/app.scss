@@ -1,56 +1,187 @@
+@use './styles/tokens' as *;
+
+// =====================================================================
+// 全局基础
+// =====================================================================
 page {
-  background: #f5f6f1;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  color: #1f2421;
-  font-size: 28rpx;
-  line-height: 1.6;
+  background-color: $canvas;
+  color: $ink;
+  font-family: $font-sans;
+  font-size: 30rpx;
+  font-weight: 500;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* ===== 通用布局 ===== */
+// =====================================================================
+// 动效：页面入场、卡片错落浮现、状态呼吸
+// =====================================================================
+@keyframes pageIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12rpx, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20rpx, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.94);
+  }
+}
+
+// =====================================================================
+// 布局
+// =====================================================================
 .page {
-  padding: 32rpx 28rpx 48rpx;
+  min-height: 100vh;
   box-sizing: border-box;
+  padding: 36rpx 32rpx calc(56rpx + env(safe-area-inset-bottom));
+  background-image: radial-gradient(96% 42% at 50% 0%, rgba($accent, 0.07) 0%, rgba($accent, 0) 66%);
+  animation: pageIn 0.36s $ease both;
+}
+
+// 带自定义 tabBar 的页面留出底部高度，避免内容被导航栏遮挡
+.page.tab-page {
+  padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
 }
 
 .page-title {
-  font-size: 44rpx;
+  display: block;
+  position: relative;
+  padding-left: 24rpx;
+  font-family: $font-sans;
+  font-size: 48rpx;
   font-weight: 700;
-  letter-spacing: 1rpx;
+  letter-spacing: 2rpx;
+  line-height: 1.35;
+  color: $ink;
+}
+
+.page-title::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14rpx;
+  width: 6rpx;
+  height: 34rpx;
+  border-radius: 3rpx;
+  background: $accent;
 }
 
 .page-subtitle {
-  color: #6b726c;
-  font-size: 26rpx;
-  margin-top: 8rpx;
+  display: block;
+  margin-top: 10rpx;
+  padding-left: 24rpx;
+  color: $ink-mute;
+  font-size: 25rpx;
+  font-weight: 500;
+  letter-spacing: 0.5rpx;
 }
 
 .section {
-  margin-top: 32rpx;
+  margin-top: 34rpx;
 }
 
 .section-header {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 20rpx;
+  margin-bottom: 18rpx;
+  padding-bottom: 14rpx;
+  border-bottom: 1rpx solid $line-soft;
 }
 
 .section-title {
-  font-size: 32rpx;
-  font-weight: 600;
+  font-size: 31rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+  color: $ink;
 }
 
 .section-more {
-  color: #2f6b4f;
-  font-size: 26rpx;
+  color: $accent;
+  font-size: 24rpx;
+  font-weight: 500;
+  letter-spacing: 0.5rpx;
 }
 
+// =====================================================================
+// 卡片
+// =====================================================================
 .card {
-  background: #ffffff;
-  border-radius: 24rpx;
-  padding: 28rpx;
-  margin-bottom: 20rpx;
-  box-shadow: 0 10rpx 30rpx rgba(31, 36, 33, 0.05);
+  position: relative;
+  background: $paper;
+  border: 1rpx solid $line-soft;
+  border-radius: $r-md;
+  padding: 30rpx 28rpx;
+  margin-bottom: 18rpx;
+  box-shadow: 0 4rpx 18rpx rgba($ink, 0.04);
+  animation: riseIn 0.46s $ease both;
+  transition: transform 0.18s $ease, box-shadow 0.18s $ease;
+}
+
+.card:active {
+  transform: scale(0.992);
+  box-shadow: 0 2rpx 8rpx rgba($ink, 0.05);
+}
+
+// 列表错落浮现：靠 CSS 逐个子元素延时，无需改动页面结构
+.section > .card:nth-child(2) {
+  animation-delay: 0.04s;
+}
+
+.section > .card:nth-child(3) {
+  animation-delay: 0.08s;
+}
+
+.section > .card:nth-child(4) {
+  animation-delay: 0.12s;
+}
+
+.section > .card:nth-child(5) {
+  animation-delay: 0.16s;
+}
+
+.section > .card:nth-child(6) {
+  animation-delay: 0.2s;
+}
+
+.section > .card:nth-child(7) {
+  animation-delay: 0.24s;
+}
+
+.section > .card:nth-child(n + 8) {
+  animation-delay: 0.28s;
 }
 
 .card-row {
@@ -60,64 +191,92 @@ page {
 }
 
 .card-title {
-  font-size: 30rpx;
-  font-weight: 600;
+  flex: 1;
+  font-size: 32rpx;
+  font-weight: 700;
+  letter-spacing: 0.3rpx;
+  line-height: 1.5;
 }
 
 .card-meta {
-  color: #7c837d;
-  font-size: 24rpx;
+  color: $ink-mute;
+  font-size: 25rpx;
+  font-weight: 500;
+  letter-spacing: 0.3rpx;
   margin-top: 8rpx;
+  line-height: 1.6;
 }
 
 .card-text {
-  color: #4c534e;
-  font-size: 26rpx;
+  color: $ink-body;
+  font-size: 27rpx;
+  font-weight: 500;
   margin-top: 12rpx;
+  line-height: 1.7;
 }
 
+// =====================================================================
+// 标签：描边为主，强调态才填色
+// =====================================================================
 .tag {
   display: inline-block;
-  padding: 4rpx 16rpx;
-  border-radius: 999rpx;
+  flex-shrink: 0;
+  margin-left: 16rpx;
+  padding: 3rpx 14rpx;
+  border-radius: 6rpx;
+  border: 1rpx solid $accent-line;
+  background: $accent-soft;
+  color: $accent;
   font-size: 22rpx;
-  background: #eef3ee;
-  color: #2f6b4f;
+  font-weight: 600;
+  letter-spacing: 1rpx;
+  line-height: 1.7;
 }
 
 .tag-warn {
-  background: #fdf1e5;
-  color: #b3651c;
+  background: $accent;
+  border-color: $accent;
+  color: $paper;
 }
 
 .tag-muted {
-  background: #f0f1f0;
-  color: #7c837d;
+  background: transparent;
+  border-color: $line;
+  color: $ink-faint;
 }
 
 .divider {
   height: 1rpx;
-  background: #eceee9;
-  margin: 20rpx 0;
+  background: $line-soft;
+  margin: 22rpx 0;
 }
 
-/* ===== 按钮 ===== */
+// =====================================================================
+// 按钮
+// =====================================================================
 .btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 88rpx;
-  border-radius: 20rpx;
-  background: #2f6b4f;
-  color: #ffffff;
+  height: 92rpx;
+  border-radius: $r-sm;
+  background: $accent;
+  color: $paper;
   font-size: 30rpx;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+  transition: transform 0.16s $ease, opacity 0.16s $ease;
+}
+
+.btn:active {
+  transform: scale(0.985);
+  opacity: 0.92;
 }
 
 .btn-ghost {
-  background: #ffffff;
-  color: #2f6b4f;
-  border: 1rpx solid #cddccf;
+  background: $paper;
+  color: $accent;
+  border: 1rpx solid $accent-line;
 }
 
 .btn-block {
@@ -125,143 +284,228 @@ page {
 }
 
 .btn-disabled {
-  background: #c8d2c9;
-  color: #ffffff;
+  background: rgba($ink, 0.08);
+  color: $ink-faint;
 }
 
-/* ===== 状态 ===== */
+// =====================================================================
+// 空态 / 加载 / 失败
+// =====================================================================
 .state {
-  padding: 120rpx 40rpx;
+  padding: 132rpx 44rpx;
   text-align: center;
-  color: #7c837d;
+  color: $ink-mute;
+  font-size: 26rpx;
+  font-weight: 500;
+  line-height: 1.8;
+  animation: fadeIn 0.4s $ease both;
+}
+
+.state::before {
+  content: '';
+  display: block;
+  width: 64rpx;
+  height: 64rpx;
+  margin: 0 auto 28rpx;
+  border-radius: 50%;
+  border: 2rpx solid rgba($accent, 0.18);
+  border-top-color: $accent;
+  animation: breathe 2.6s $ease infinite;
 }
 
 .state-title {
-  font-size: 30rpx;
-  color: #4c534e;
-  margin-bottom: 12rpx;
+  display: block;
+  font-size: 31rpx;
+  font-weight: 700;
+  color: $ink;
+  margin-bottom: 10rpx;
+  letter-spacing: 0.5rpx;
+}
+
+// 空态内的说明文字独占一行，避免行内按钮与文字挤在一起
+.state > text {
+  display: block;
 }
 
 .state-action {
-  margin-top: 28rpx;
   display: inline-flex;
-  padding: 14rpx 40rpx;
-  border-radius: 999rpx;
-  background: #2f6b4f;
-  color: #ffffff;
-  font-size: 26rpx;
+  align-items: center;
+  justify-content: center;
+  margin-top: 30rpx;
+  padding: 0 44rpx;
+  height: 76rpx;
+  border-radius: $r-sm;
+  border: 1rpx solid $accent-line;
+  background: $paper;
+  color: $accent;
+  font-size: 25rpx;
+  letter-spacing: 1rpx;
 }
 
-/* ===== 表单 ===== */
+// =====================================================================
+// 表单
+// =====================================================================
 .field {
-  margin-bottom: 24rpx;
+  margin-bottom: 26rpx;
 }
 
 .field-label {
-  font-size: 26rpx;
-  color: #4c534e;
-  margin-bottom: 10rpx;
+  display: block;
+  font-size: 25rpx;
+  font-weight: 500;
+  color: $ink-mute;
+  letter-spacing: 1rpx;
+  margin-bottom: 12rpx;
 }
 
 .input {
-  height: 88rpx;
-  background: #ffffff;
-  border-radius: 18rpx;
-  padding: 0 24rpx;
-  font-size: 28rpx;
-  border: 1rpx solid #e3e6e1;
+  height: 92rpx;
+  box-sizing: border-box;
+  background: $paper;
+  border-radius: $r-sm;
+  padding: 0 26rpx;
+  font-size: 30rpx;
+  font-weight: 500;
+  color: $ink;
+  border: 1rpx solid $line;
+  transition: border-color 0.2s $ease;
 }
 
 .picker-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 88rpx;
-  background: #ffffff;
-  border-radius: 18rpx;
-  padding: 0 24rpx;
-  border: 1rpx solid #e3e6e1;
+  height: 92rpx;
+  box-sizing: border-box;
+  background: $paper;
+  border-radius: $r-sm;
+  padding: 0 26rpx;
+  border: 1rpx solid $line;
+  color: $ink;
+  font-size: 28rpx;
 }
 
-/* ===== 题目 ===== */
+// =====================================================================
+// 题目
+// =====================================================================
 .question-stem {
-  font-size: 32rpx;
-  font-weight: 600;
+  display: block;
+  margin-top: 18rpx;
+  font-size: 33rpx;
+  font-weight: 700;
   line-height: 1.7;
+  color: $ink;
+  letter-spacing: 0.3rpx;
 }
 
 .option {
+  position: relative;
   display: flex;
   align-items: flex-start;
-  padding: 22rpx 24rpx;
-  border-radius: 18rpx;
-  border: 1rpx solid #e3e6e1;
-  margin-top: 16rpx;
-  background: #ffffff;
+  padding: 24rpx;
+  border-radius: $r-sm;
+  border: 1rpx solid $line;
+  margin-top: 14rpx;
+  background: $paper;
+  transition: border-color 0.18s $ease, background 0.18s $ease, box-shadow 0.18s $ease;
+}
+
+.option:active {
+  background: rgba($accent, 0.04);
 }
 
 .option-active {
-  border-color: #2f6b4f;
-  background: #eff5f0;
+  border-color: $accent;
+  background: $accent-soft;
+  box-shadow: 0 0 0 2rpx rgba($accent, 0.1);
 }
 
 .option-key {
-  width: 44rpx;
-  height: 44rpx;
-  border-radius: 22rpx;
-  background: #eef1ec;
-  color: #4c534e;
+  width: 42rpx;
+  height: 42rpx;
+  border-radius: 8rpx;
+  background: rgba($ink, 0.06);
+  color: $ink-mute;
+  font-family: $font-serif;
   font-size: 24rpx;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
   margin-right: 16rpx;
   flex-shrink: 0;
+  transition: background 0.18s $ease, color 0.18s $ease;
+}
+
+.option-active .option-key {
+  background: $accent;
+  color: $paper;
 }
 
 .option-text {
   flex: 1;
   font-size: 28rpx;
-  line-height: 1.6;
+  font-weight: 500;
+  line-height: 1.65;
+  color: $ink-body;
 }
 
 .answer-box {
-  background: #f7f9f5;
-  border-radius: 18rpx;
-  padding: 20rpx 24rpx;
-  margin-top: 20rpx;
+  background: rgba($ink, 0.04);
+  border-left: 4rpx solid $accent-line;
+  border-radius: 0 $r-sm $r-sm 0;
+  padding: 22rpx 24rpx;
+  margin-top: 22rpx;
   font-size: 26rpx;
+  font-weight: 500;
+  line-height: 1.7;
+  animation: fadeIn 0.3s $ease both;
 }
 
 .answer-correct {
-  color: #2f6b4f;
+  color: $accent;
   font-weight: 600;
 }
 
 .answer-wrong {
-  color: #b3401c;
-  font-weight: 600;
-}
-
-/* ===== 首页 ===== */
-.hero-card {
-  background: linear-gradient(135deg, #2f6b4f 0%, #46685a 100%);
-  border-radius: 28rpx;
-  padding: 40rpx 32rpx;
-  color: #ffffff;
-}
-
-.hero-title {
-  font-size: 40rpx;
+  color: $ink;
   font-weight: 700;
 }
 
-.hero-subtitle {
-  font-size: 26rpx;
-  opacity: 0.85;
-  margin-top: 10rpx;
+// =====================================================================
+// 首页头图（墨色块 + 细线圆环）
+// =====================================================================
+.hero-card {
+  @include accent-panel;
+  @include panel-rings;
+
+  border-radius: $r-lg;
+  padding: 44rpx 34rpx 34rpx;
+  box-shadow: 0 12rpx 30rpx rgba($accent, 0.14);
+  animation: riseIn 0.5s $ease both;
 }
 
+.hero-title {
+  display: block;
+  font-family: $font-sans;
+  font-size: 46rpx;
+  font-weight: 700;
+  letter-spacing: 1.5rpx;
+  line-height: 1.4;
+}
+
+.hero-subtitle {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  font-weight: 500;
+  letter-spacing: 0.5rpx;
+  color: rgba(255, 255, 255, 0.76);
+}
+
+// =====================================================================
+// 快捷入口：衬线序号作水印
+// =====================================================================
 .quick-grid {
   display: flex;
   flex-wrap: wrap;
@@ -269,109 +513,208 @@ page {
 }
 
 .quick-item {
-  width: 48%;
-  background: #ffffff;
-  border-radius: 22rpx;
-  padding: 26rpx;
-  margin-bottom: 20rpx;
+  position: relative;
+  overflow: hidden;
+  width: 48.4%;
   box-sizing: border-box;
+  background: $paper;
+  border: 1rpx solid $line-soft;
+  border-radius: $r-md;
+  padding: 30rpx 26rpx 26rpx;
+  margin-bottom: 18rpx;
+  animation: riseIn 0.46s $ease both;
+  transition: transform 0.16s $ease;
+}
+
+.quick-item:active {
+  transform: translateY(2rpx) scale(0.99);
+}
+
+.quick-item::before {
+  position: absolute;
+  right: 18rpx;
+  top: 10rpx;
+  font-family: $font-serif;
+  font-size: 42rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+  color: rgba($accent, 0.14);
+}
+
+.quick-item:nth-child(1)::before {
+  content: '01';
+}
+
+.quick-item:nth-child(2)::before {
+  content: '02';
+}
+
+.quick-item:nth-child(3)::before {
+  content: '03';
+}
+
+.quick-item:nth-child(4)::before {
+  content: '04';
+}
+
+.quick-item:nth-child(2) {
+  animation-delay: 0.05s;
+}
+
+.quick-item:nth-child(3) {
+  animation-delay: 0.1s;
+}
+
+.quick-item:nth-child(4) {
+  animation-delay: 0.15s;
 }
 
 .quick-title {
-  font-size: 28rpx;
-  font-weight: 600;
+  display: block;
+  font-size: 30rpx;
+  font-weight: 700;
+  letter-spacing: 0.5rpx;
+  color: $ink;
 }
 
 .quick-desc {
-  font-size: 23rpx;
-  color: #7c837d;
-  margin-top: 6rpx;
+  display: block;
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  font-weight: 500;
+  color: $ink-mute;
+  line-height: 1.6;
 }
 
-/* ===== 统计 ===== */
+// =====================================================================
+// 统计
+// =====================================================================
 .stat-grid {
   display: flex;
   flex-wrap: wrap;
 }
 
 .stat-item {
+  position: relative;
   width: 33.33%;
+  box-sizing: border-box;
+  padding: 18rpx 8rpx;
   text-align: center;
-  padding: 16rpx 0;
+}
+
+.stat-item::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 26%;
+  height: 48%;
+  width: 1rpx;
+  background: $line-soft;
+}
+
+.stat-item:nth-child(3n)::after {
+  display: none;
+}
+
+.stat-item:nth-child(n + 4) {
+  border-top: 1rpx solid $line-soft;
 }
 
 .stat-value {
-  font-size: 36rpx;
-  font-weight: 700;
-  color: #2f6b4f;
+  display: block;
+  font-family: $font-serif;
+  font-size: 44rpx;
+  font-weight: 800;
+  letter-spacing: 0.5rpx;
+  color: $ink;
 }
 
 .stat-label {
-  font-size: 22rpx;
-  color: #7c837d;
+  display: block;
+  margin-top: 4rpx;
+  font-size: 23rpx;
+  font-weight: 500;
+  letter-spacing: 1rpx;
+  color: $ink-mute;
 }
 
-/* ===== 答题卡 ===== */
+// =====================================================================
+// 答题卡
+// =====================================================================
 .sheet {
   display: flex;
   flex-wrap: wrap;
 }
 
 .sheet-item {
-  width: 76rpx;
-  height: 76rpx;
-  border-radius: 18rpx;
-  margin: 0 16rpx 16rpx 0;
+  width: 74rpx;
+  height: 74rpx;
+  border-radius: 10rpx;
+  margin: 0 14rpx 14rpx 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #ffffff;
-  border: 1rpx solid #dfe3dd;
+  background: $paper;
+  border: 1rpx solid $line;
+  color: $ink-body;
+  font-family: $font-serif;
   font-size: 26rpx;
+  font-weight: 600;
+  transition: transform 0.16s $ease, background 0.16s $ease, color 0.16s $ease;
 }
 
 .sheet-answered {
-  background: #eff5f0;
-  border-color: #2f6b4f;
-  color: #2f6b4f;
+  background: $accent-soft;
+  border-color: $accent-line;
+  color: $accent;
+  font-weight: 600;
 }
 
 .sheet-current {
-  background: #2f6b4f;
-  color: #ffffff;
-  border-color: #2f6b4f;
+  background: $accent;
+  border-color: $accent;
+  color: $paper;
+  font-weight: 600;
+  transform: scale(1.06);
+  box-shadow: 0 6rpx 16rpx rgba($accent, 0.28);
 }
 
-/* ===== 底部操作条 ===== */
+// =====================================================================
+// 底部操作条
+// =====================================================================
 .footer-bar {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   padding: 20rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
-  background: #ffffff;
-  box-shadow: 0 -6rpx 24rpx rgba(31, 36, 33, 0.06);
+  background: $paper;
+  border-top: 1rpx solid $line-soft;
+  box-shadow: 0 -8rpx 26rpx rgba($ink, 0.05);
   display: flex;
   align-items: center;
+  animation: fadeIn 0.3s $ease both;
 }
 
 .footer-spacer {
-  height: 160rpx;
+  height: 176rpx;
 }
 
 .footer-btn {
   flex: 1;
-  height: 76rpx;
+  height: 78rpx;
   font-size: 27rpx;
 }
 
-/* ===== Tabs ===== */
+// =====================================================================
+// 分段控件
+// =====================================================================
 .tabs {
   display: flex;
-  background: #ecefe9;
-  border-radius: 999rpx;
+  background: rgba($ink, 0.05);
+  border-radius: 14rpx;
   padding: 6rpx;
-  margin-bottom: 20rpx;
+  margin-bottom: 22rpx;
 }
 
 .tab {
@@ -379,18 +722,47 @@ page {
   text-align: center;
   padding: 14rpx 0;
   font-size: 26rpx;
-  color: #5c635d;
-  border-radius: 999rpx;
+  font-weight: 500;
+  color: $ink-mute;
+  border-radius: 10rpx;
+  transition: background 0.2s $ease, color 0.2s $ease;
 }
 
 .tab-active {
-  background: #ffffff;
-  color: #2f6b4f;
-  font-weight: 600;
+  background: $paper;
+  color: $ink;
+  font-weight: 700;
+  box-shadow: 0 2rpx 8rpx rgba($ink, 0.06);
 }
 
+// =====================================================================
+// 倒计时
+// =====================================================================
 .countdown {
-  font-size: 26rpx;
-  color: #b3401c;
-  font-weight: 600;
+  font-family: $font-serif;
+  font-size: 29rpx;
+  font-weight: 800;
+  letter-spacing: 1rpx;
+  color: $accent;
+}
+
+// =====================================================================
+// 宽屏（平板 / PC 微信）自适应
+// =====================================================================
+@media screen and (min-width: 700px) {
+  .page {
+    padding: 44rpx 56rpx 64rpx;
+  }
+
+  .quick-item {
+    width: 31.8%;
+  }
+
+  .stat-item {
+    width: 16.66%;
+  }
+
+  .stat-item:nth-child(n + 4) {
+    border-top: none;
+  }
 }

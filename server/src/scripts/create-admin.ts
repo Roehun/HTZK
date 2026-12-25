@@ -16,8 +16,11 @@ async function main(): Promise<void> {
   loadEnv({ path: ['.env.local', '.env'] });
 
   const account = process.env.SEED_ADMIN_ACCOUNT ?? 'admin';
-  const password = process.env.SEED_ADMIN_PASSWORD ?? 'Admin@123456';
+  const password = process.env.SEED_ADMIN_PASSWORD;
   const name = process.env.SEED_ADMIN_NAME ?? '系统管理员';
+  if (!password) {
+    throw new Error('请先设置 SEED_ADMIN_PASSWORD 环境变量后再初始化管理员');
+  }
 
   const dataSource = new DataSource(typeOrmOptions() as DataSourceOptions);
   await dataSource.initialize();
@@ -40,10 +43,6 @@ async function main(): Promise<void> {
 
     // eslint-disable-next-line no-console
     console.log(`管理员已就绪：账号 ${account}（ID ${admin.id}），角色 SYSTEM_ADMIN`);
-    if (!process.env.SEED_ADMIN_PASSWORD) {
-      // eslint-disable-next-line no-console
-      console.log(`当前使用默认密码 ${password}，首次登录后请立即修改`);
-    }
   } finally {
     await dataSource.destroy();
   }

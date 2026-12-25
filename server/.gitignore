@@ -3,5 +3,10 @@ dist/
 storage/
 .env
 .env.local
+.env.*
+!.env.example
+*.sql.gz
+storage/
+backups/
 *.log
 tsconfig.tsbuildinfo

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Text, View } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 import { api } from '../../services/api'
@@ -30,6 +30,10 @@ export default function ExamDetail () {
       setLoading(false)
     }
   }, [examId])
+
+  useEffect(() => {
+    void load()
+  }, [load])
 
   const enter = async () => {
     if (!exam) {

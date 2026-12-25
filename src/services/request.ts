@@ -1,7 +1,7 @@
 import Taro from '@tarojs/taro'
 
-/** 后端地址：开发环境默认本机 3000 端口，发布前改为线上域名（需在小程序后台配置合法域名） */
-const API_BASE = 'http://127.0.0.1:3000/api'
+/** 后端地址：统一使用线上 HTTPS 域名（需在小程序后台配置为 request 合法域名） */
+const API_BASE = 'https://api.htzkuser.top/api'
 
 const TOKEN_KEY = 'htzk_token'
 const BIND_TICKET_KEY = 'htzk_bind_ticket'

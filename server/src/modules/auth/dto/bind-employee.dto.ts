@@ -1,4 +1,4 @@
-import { IsString, Length, Matches } from 'class-validator';
+import { IsString, Length } from 'class-validator';
 
 export class BindEmployeeDto {
   /** wechat-login 返回的绑定凭证，短时效且仅可用于绑定 */
@@ -11,6 +11,6 @@ export class BindEmployeeDto {
   employeeNo: string;
 
   @IsString()
-  @Matches(/^1[3-9]\d{9}$/, { message: '手机号格式不正确' })
-  phone: string;
+  @Length(1, 64, { message: '姓名不合法' })
+  name: string;
 }

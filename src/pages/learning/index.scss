@@ -1,10 +1,21 @@
-.category-actions {
+@use '../../styles/tokens' as *;
+
+.learning-search {
   display: flex;
-  margin-top: 18rpx;
+  align-items: center;
+  margin-bottom: 18rpx;
 }
 
-.category-action {
-  margin-right: 32rpx;
+.learning-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 84rpx;
+  font-size: 28rpx;
+}
+
+.learning-search-clear {
+  flex-shrink: 0;
+  padding: 0 6rpx 0 20rpx;
   font-size: 26rpx;
-  color: #2f6b4f;
+  color: $accent;
 }

@@ -57,7 +57,7 @@ export class EmployeeAuthService {
     };
   }
 
-  /** 员工绑定：工号与手机号必须匹配同一有效员工（AUTH-02），绑定关系对微信身份唯一 */
+  /** 员工绑定：工号与姓名必须匹配同一有效员工（AUTH-02），绑定关系对微信身份唯一 */
   async bind(dto: BindEmployeeDto) {
     const ticket = await this.tokens.verifyRaw(dto.ticket, TokenType.BIND);
     const openId = ticket.oid;
@@ -66,8 +66,8 @@ export class EmployeeAuthService {
     }
 
     const employee = await this.employees.findOne({ where: { employeeNo: dto.employeeNo.trim() } });
-    if (!employee || employee.phone.trim() !== dto.phone.trim()) {
-      throw new BizException(ErrorCode.PARAM_INVALID, '工号与手机号不匹配，请核对后重试');
+    if (!employee || employee.name.trim() !== dto.name.trim()) {
+      throw new BizException(ErrorCode.PARAM_INVALID, '工号与姓名不匹配，请核对后重试');
     }
     this.assertActive(employee);
 

@@ -7,3 +7,11 @@ node_modules/
 .swc
 *.local
 /.miniapp/
+admin/node_modules/
+admin/dist/
+.env
+.env.local
+project.private.config.json
+*.pem
+*.key
+*.p12

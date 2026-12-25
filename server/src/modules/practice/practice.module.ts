@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
+import { Paper } from '../exam/entities/paper.entity';
+import { PaperQuestion } from '../exam/entities/paper-question.entity';
 import { QuestionBlankAnswer } from '../question/entities/question-blank-answer.entity';
 import { QuestionCategory } from '../question/entities/question-category.entity';
 import { QuestionOption } from '../question/entities/question-option.entity';
@@ -27,6 +29,8 @@ import { PracticeService } from './practice.service';
       QuestionOption,
       QuestionBlankAnswer,
       QuestionCategory,
+      Paper,
+      PaperQuestion,
     ]),
     AuthModule,
     SystemModule,

@@ -15,6 +15,7 @@ import { DocumentFile } from './entities/document-file.entity';
 import { DocumentGrant } from './entities/document-grant.entity';
 import { DocumentReadLog } from './entities/document-read-log.entity';
 import { Document } from './entities/document.entity';
+import { FavoriteDocument } from './entities/favorite-document.entity';
 import { EmployeeDocumentService } from './document-employee.service';
 import { DocumentFileController, EmployeeDocumentController } from './employee-document.controller';
 
@@ -26,6 +27,7 @@ import { DocumentFileController, EmployeeDocumentController } from './employee-d
       DocumentFile,
       DocumentGrant,
       DocumentReadLog,
+      FavoriteDocument,
       Employee,
       Department,
     ]),

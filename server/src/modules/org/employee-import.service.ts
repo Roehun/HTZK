@@ -32,8 +32,8 @@ interface ParsedResult {
   errors: RowError[];
 }
 
-const HEADERS = ['工号', '姓名', '手机号', '部门编码', '岗位', '备注'];
-const REQUIRED_HEADERS = ['工号', '姓名', '手机号', '部门编码'];
+const HEADERS = ['工号', '姓名', '部门名称', '岗位', '备注'];
+const REQUIRED_HEADERS = ['工号', '姓名'];
 const PHONE_PATTERN = /^1[3-9]\d{9}$/;
 
 /**
@@ -53,9 +53,9 @@ export class EmployeeImportService {
   buildTemplate(): Buffer {
     const worksheet = XLSX.utils.aoa_to_sheet([
       HEADERS,
-      ['E1001', '张三', '13800138000', 'D001', '行政专员', '示例行，导入前请删除'],
+      ['E1001', '张三', '行政部', '行政专员', '示例行，导入前请删除'],
     ]);
-    worksheet['!cols'] = [{ wch: 16 }, { wch: 12 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 30 }];
+    worksheet['!cols'] = [{ wch: 16 }, { wch: 12 }, { wch: 18 }, { wch: 16 }, { wch: 30 }];
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, '员工导入');
     return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
@@ -212,11 +212,17 @@ export class EmployeeImportService {
     if (missing.length > 0) {
       throw new BizException(ErrorCode.PARAM_INVALID, `缺少必填列：${missing.join('、')}，请使用导入模板`);
     }
+    const hasDepartmentName = header.includes('部门名称');
+    const hasDepartmentCode = header.includes('部门编码');
+    if (!hasDepartmentName && !hasDepartmentCode) {
+      throw new BizException(ErrorCode.PARAM_INVALID, '缺少必填列：部门名称，请使用导入模板');
+    }
 
     const column = {
       employeeNo: header.indexOf('工号'),
       name: header.indexOf('姓名'),
       phone: header.indexOf('手机号'),
+      departmentName: header.indexOf('部门名称'),
       departmentCode: header.indexOf('部门编码'),
       position: header.indexOf('岗位'),
       remark: header.indexOf('备注'),
@@ -236,14 +242,15 @@ export class EmployeeImportService {
     const codeOf = (row: { cells: unknown[] }, index: number): string =>
       index < 0 ? '' : String(row.cells[index] ?? '').trim();
 
-    const departmentCodes = [...new Set(dataRows.map((row) => codeOf(row, column.departmentCode)).filter(Boolean))];
-    const departmentMap = new Map<string, Department>();
-    if (departmentCodes.length > 0) {
-      const departments = await this.departments.find({ where: { code: In(departmentCodes) } });
-      for (const department of departments) {
-        if (department.code) {
-          departmentMap.set(department.code, department);
-        }
+    const departmentNameMap = new Map<string, Department[]>();
+    const departmentCodeMap = new Map<string, Department>();
+    const departments = await this.departments.find();
+    for (const department of departments) {
+      const list = departmentNameMap.get(department.name) ?? [];
+      list.push(department);
+      departmentNameMap.set(department.name, list);
+      if (department.code) {
+        departmentCodeMap.set(department.code, department);
       }
     }
 
@@ -264,6 +271,7 @@ export class EmployeeImportService {
       const employeeNo = codeOf(row, column.employeeNo);
       const name = codeOf(row, column.name);
       const phone = codeOf(row, column.phone);
+      const departmentName = codeOf(row, column.departmentName);
       const departmentCode = codeOf(row, column.departmentCode);
       const position = codeOf(row, column.position);
       const remark = codeOf(row, column.remark);
@@ -290,21 +298,34 @@ export class EmployeeImportService {
         errors.push({ row: row.row, reason: !name ? '姓名不能为空' : '姓名长度不能超过 64 个字符' });
         continue;
       }
-      if (!PHONE_PATTERN.test(phone)) {
-        errors.push({ row: row.row, reason: '手机号格式不正确' });
+      if (phone && !PHONE_PATTERN.test(phone)) {
+        errors.push({ row: row.row, reason: '手机号格式不正确，如无手机号请留空' });
         continue;
       }
-      if (!departmentCode) {
-        errors.push({ row: row.row, reason: '部门编码不能为空' });
-        continue;
-      }
-      const department = departmentMap.get(departmentCode);
-      if (!department) {
-        errors.push({ row: row.row, reason: `部门编码 ${departmentCode} 不存在` });
+      let department: Department | undefined;
+      if (departmentCode) {
+        department = departmentCodeMap.get(departmentCode);
+        if (!department) {
+          errors.push({ row: row.row, reason: `部门编码 ${departmentCode} 不存在` });
+          continue;
+        }
+      } else if (departmentName) {
+        const matched = departmentNameMap.get(departmentName) ?? [];
+        if (matched.length === 0) {
+          errors.push({ row: row.row, reason: `部门名称 ${departmentName} 不存在` });
+          continue;
+        }
+        if (matched.length > 1) {
+          errors.push({ row: row.row, reason: `部门名称 ${departmentName} 存在多个同名部门，请改用部门编码` });
+          continue;
+        }
+        department = matched[0];
+      } else {
+        errors.push({ row: row.row, reason: '部门名称不能为空' });
         continue;
       }
       if (department.status !== 1) {
-        errors.push({ row: row.row, reason: `部门编码 ${departmentCode} 已停用` });
+        errors.push({ row: row.row, reason: `部门 ${department.name} 已停用` });
         continue;
       }
       if (position.length > 100) {

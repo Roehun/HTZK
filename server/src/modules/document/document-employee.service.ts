@@ -13,6 +13,7 @@ import { DocumentCategory } from './entities/document-category.entity';
 import { DocumentFile } from './entities/document-file.entity';
 import { DocumentReadLog, DocumentReadResult } from './entities/document-read-log.entity';
 import { DocumentStatus, Document } from './entities/document.entity';
+import { FavoriteDocument } from './entities/favorite-document.entity';
 
 /** 员工端公文（DOC-06 ~ DOC-11）：列表、搜索、详情、预览凭证与阅读记录 */
 @Injectable()
@@ -22,6 +23,7 @@ export class EmployeeDocumentService {
     @InjectRepository(DocumentFile) private readonly files: Repository<DocumentFile>,
     @InjectRepository(DocumentCategory) private readonly categories: Repository<DocumentCategory>,
     @InjectRepository(DocumentReadLog) private readonly readLogs: Repository<DocumentReadLog>,
+    @InjectRepository(FavoriteDocument) private readonly favorites: Repository<FavoriteDocument>,
     @InjectRepository(Employee) private readonly employees: Repository<Employee>,
     private readonly access: DocumentAccessService,
     private readonly store: DocumentStoreService,
@@ -70,6 +72,12 @@ export class EmployeeDocumentService {
     if (query.categoryId) {
       qb.andWhere('document.categoryId = :categoryId', { categoryId: query.categoryId });
     }
+    if (query.startDate) {
+      qb.andWhere('document.publishAt >= :startDate', { startDate: new Date(query.startDate) });
+    }
+    if (query.endDate) {
+      qb.andWhere('document.publishAt <= :endDate', { endDate: new Date(query.endDate) });
+    }
 
     if (query.readStatus !== undefined) {
       const readIds = await this.readDocumentIds(employeeId);
@@ -83,14 +91,24 @@ export class EmployeeDocumentService {
       }
     }
 
+    if (query.favorited === 1) {
+      const favoriteRows = await this.favorites.find({ where: { employeeId }, order: { createdAt: 'DESC' } });
+      const favoriteDocumentIds = favoriteRows.map((row) => String(row.documentId));
+      if (favoriteDocumentIds.length === 0) {
+        return empty;
+      }
+      qb.andWhere('document.id IN (:...favoriteDocumentIds)', { favoriteDocumentIds });
+    }
+
     qb.orderBy('document.isTop', 'DESC')
       .addOrderBy('document.publishAt', 'DESC')
-      .addOrderBy('document.id', 'DESC')
-      .skip((query.page - 1) * query.pageSize)
+      .addOrderBy('document.id', 'DESC');
+    qb.skip((query.page - 1) * query.pageSize)
       .take(query.pageSize);
 
     const [rows, total] = await qb.getManyAndCount();
     const readIds = new Set(await this.readDocumentIds(employeeId));
+    const favoriteIds = new Set(await this.favoriteDocumentIds(employeeId));
     const categoryNames = await this.loadCategoryNames(rows.map((row) => row.categoryId));
 
     return {
@@ -107,6 +125,7 @@ export class EmployeeDocumentService {
         allowDownload: row.allowDownload,
         publishAt: row.publishAt,
         read: readIds.has(String(row.id)),
+        favorited: favoriteIds.has(String(row.id)),
       })),
       total,
       page: query.page,
@@ -137,11 +156,30 @@ export class EmployeeDocumentService {
       publishAt: document.publishAt,
       expireAt: document.expireAt,
       allowDownload: document.allowDownload,
+      favorited: Boolean(await this.favorites.findOne({ where: { employeeId, documentId: document.id } })),
       file: file
         ? { fileName: file.originalName, mimeType: file.mimeType, fileSize: file.fileSize }
         : null,
       canPreview: Boolean(file),
     };
+  }
+
+  async addFavorite(documentId: string, employeeId: string) {
+    const employee = await this.requireEmployee(employeeId);
+    const document = await this.documents.findOne({ where: { id: documentId } });
+    if (!document || !(await this.isVisible(document, employee))) {
+      throw new BizException(ErrorCode.NOT_FOUND, '公文不存在或你暂无查看权限', HttpStatus.NOT_FOUND);
+    }
+    const existing = await this.favorites.findOne({ where: { employeeId, documentId: document.id } });
+    if (!existing) {
+      await this.favorites.insert({ employeeId, documentId: document.id });
+    }
+    return { documentId: document.id, favorited: true };
+  }
+
+  async removeFavorite(documentId: string, employeeId: string) {
+    await this.favorites.delete({ employeeId, documentId });
+    return { documentId, favorited: false };
   }
 
   /** 预览凭证：短时效且绑定员工与文件，不暴露真实存储路径（DOC-09） */
@@ -245,6 +283,11 @@ export class EmployeeDocumentService {
       .where('log.employeeId = :employeeId', { employeeId })
       .andWhere('log.result = :result', { result: DocumentReadResult.SUCCESS })
       .getRawMany<{ documentId: string }>();
+    return rows.map((row) => String(row.documentId));
+  }
+
+  private async favoriteDocumentIds(employeeId: string): Promise<string[]> {
+    const rows = await this.favorites.find({ where: { employeeId }, select: ['documentId'] });
     return rows.map((row) => String(row.documentId));
   }
 

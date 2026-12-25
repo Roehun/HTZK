@@ -19,6 +19,11 @@ export class GradingController {
     return this.grading.list(query, actor);
   }
 
+  @Get('graders')
+  graders() {
+    return this.grading.graders();
+  }
+
   @Post('assign')
   @HttpCode(HttpStatus.OK)
   @Roles('EXAM_ADMIN')

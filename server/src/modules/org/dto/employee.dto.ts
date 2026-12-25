@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 
 const NUMERIC_ID = /^\d+$/;
 const PHONE = /^1[3-9]\d{9}$/;
@@ -13,9 +13,11 @@ export class CreateEmployeeDto {
   @Length(1, 64, { message: '姓名长度需在 1-64 个字符之间' })
   name: string;
 
+  @IsOptional()
   @IsString()
+  @ValidateIf((o: CreateEmployeeDto) => Boolean(o.phone && o.phone.trim() !== ''))
   @Matches(PHONE, { message: '手机号格式不正确' })
-  phone: string;
+  phone?: string;
 
   @IsString()
   @Matches(NUMERIC_ID, { message: '部门ID不合法' })
@@ -50,6 +52,7 @@ export class UpdateEmployeeDto {
 
   @IsOptional()
   @IsString()
+  @ValidateIf((o: UpdateEmployeeDto) => Boolean(o.phone && o.phone.trim() !== ''))
   @Matches(PHONE, { message: '手机号格式不正确' })
   phone?: string;
 

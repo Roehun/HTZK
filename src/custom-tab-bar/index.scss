@@ -1,0 +1,181 @@
+@use '../styles/tokens' as *;
+
+@keyframes tabPop {
+  0% {
+    transform: scale(0.84);
+  }
+  60% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes tabFade {
+  from {
+    opacity: 0;
+    transform: scaleX(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  padding-bottom: env(safe-area-inset-bottom);
+  box-sizing: border-box;
+  background: $paper;
+  border-top: 1rpx solid $line-soft;
+  box-shadow: 0 -6rpx 22rpx rgba($ink, 0.05);
+}
+
+.tabbar-item {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100rpx;
+  color: $ink-mute;
+  transition: transform 0.16s $ease, color 0.16s $ease;
+}
+
+.tabbar-item:active,
+.tabbar-item-hover {
+  transform: scale(0.92);
+}
+
+.tabbar-item-active {
+  color: $accent;
+}
+
+// 选中态顶部指示条
+.tabbar-item-active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 44rpx;
+  height: 4rpx;
+  border-radius: 0 0 4rpx 4rpx;
+  background: $accent;
+  animation: tabFade 0.24s $ease both;
+}
+
+.tabbar-item-active .tabbar-icon {
+  animation: tabPop 0.32s $ease;
+}
+
+.tabbar-label {
+  margin-top: 8rpx;
+  font-size: 26rpx;
+  font-weight: 500;
+  letter-spacing: 0.5rpx;
+  line-height: 1.3;
+}
+
+.tabbar-item-active .tabbar-label {
+  font-weight: 700;
+}
+
+// ===== 图标：全部用 CSS 几何图形绘制，随文字色变化 =====
+.tabbar-icon {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 48rpx;
+  height: 48rpx;
+  color: currentColor;
+}
+
+// 首页：屋顶三角 + 屋身
+.icon-home::before {
+  content: '';
+  width: 0;
+  height: 0;
+  border-left: 18rpx solid transparent;
+  border-right: 18rpx solid transparent;
+  border-bottom: 15rpx solid currentColor;
+}
+
+.icon-home::after {
+  content: '';
+  width: 24rpx;
+  height: 16rpx;
+  border: 4rpx solid currentColor;
+  border-top: none;
+  border-radius: 0 0 4rpx 4rpx;
+}
+
+// 学习：书页 + 书脊
+.icon-book::before {
+  content: '';
+  width: 30rpx;
+  height: 36rpx;
+  box-sizing: border-box;
+  border: 4rpx solid currentColor;
+  border-radius: 5rpx;
+}
+
+.icon-book::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 12rpx;
+  width: 4rpx;
+  height: 28rpx;
+  margin-left: -2rpx;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+// 公文：纸张 + 两条文字线
+.icon-doc::before {
+  content: '';
+  width: 30rpx;
+  height: 36rpx;
+  box-sizing: border-box;
+  border: 4rpx solid currentColor;
+  border-radius: 5rpx;
+}
+
+.icon-doc::after {
+  content: '';
+  position: absolute;
+  left: 14rpx;
+  top: 15rpx;
+  width: 20rpx;
+  height: 4rpx;
+  background: currentColor;
+  box-shadow: 0 10rpx 0 currentColor;
+}
+
+// 我的：头部圆 + 肩部弧
+.icon-user::before {
+  content: '';
+  width: 16rpx;
+  height: 16rpx;
+  border: 4rpx solid currentColor;
+  border-radius: 50%;
+}
+
+.icon-user::after {
+  content: '';
+  width: 30rpx;
+  height: 14rpx;
+  margin-top: 3rpx;
+  border: 4rpx solid currentColor;
+  border-bottom: none;
+  border-radius: 15rpx 15rpx 0 0;
+}

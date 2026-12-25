@@ -5,9 +5,28 @@ import { api } from '../../services/api'
 import type { DocDetail } from '../../services/types'
 import { fileSizeText, formatDateTime } from '../../utils/format'
 import './detail.scss'
-import './detail.scss'
 
 const IMAGE_MIME = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp']
+const DOC_EXTENSIONS = ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'pdf'] as const
+type OpenDocFileType = (typeof DOC_EXTENSIONS)[number]
+const FILE_TYPE_BY_MIME: Record<string, OpenDocFileType> = {
+  'application/pdf': 'pdf',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.ms-excel': 'xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.ms-powerpoint': 'ppt',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+}
+
+/** 下载后的临时文件可能没有扩展名，需显式告知微信按哪种文档类型打开 */
+function resolveOpenFileType (fileName?: string, mimeType?: string): OpenDocFileType | undefined {
+  const ext = fileName?.split('.').pop()?.toLowerCase()
+  if (ext && (DOC_EXTENSIONS as readonly string[]).includes(ext)) {
+    return ext as OpenDocFileType
+  }
+  return mimeType ? FILE_TYPE_BY_MIME[mimeType] : undefined
+}
 
 export default function DocumentDetail () {
   const router = useRouter()
@@ -53,7 +72,15 @@ export default function DocumentDetail () {
         if (download.statusCode !== 200) {
           throw new Error('文件下载失败')
         }
-        await Taro.openDocument({ filePath: download.tempFilePath, showMenu: forDownload })
+        const fileType = resolveOpenFileType(
+          ticket.fileName || detail.file?.fileName,
+          ticket.mimeType || detail.file?.mimeType,
+        )
+        await Taro.openDocument({
+          filePath: download.tempFilePath,
+          showMenu: forDownload,
+          ...(fileType ? { fileType } : {}),
+        })
       }
       await api.logDocumentRead(detail.id, { result: 1, clientInfo: 'miniapp' })
       Taro.hideLoading()

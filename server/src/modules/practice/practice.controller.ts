@@ -24,6 +24,11 @@ export class PracticeController {
     return this.practice.categoryList();
   }
 
+  @Get('practice/papers')
+  papers() {
+    return this.practice.paperList();
+  }
+
   @Get('practice/progress')
   progress(@CurrentActor() actor: RequestActor) {
     return this.practice.progressList(actor.id);

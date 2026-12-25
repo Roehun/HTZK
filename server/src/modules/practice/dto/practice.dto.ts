@@ -15,6 +15,11 @@ export class CreatePracticeSessionDto {
   categoryId?: string;
 
   @IsOptional()
+  @IsString()
+  @Matches(NUMERIC_ID, { message: '题库ID不合法' })
+  paperId?: string;
+
+  @IsOptional()
   @IsInt()
   @IsIn([1, 2, 3], { message: '难度不合法' })
   difficulty?: number;
